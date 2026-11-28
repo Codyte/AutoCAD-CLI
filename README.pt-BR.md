@@ -1,0 +1,50 @@
+[English](README.md) · Português (Brasil)
+
+# AutoCAD-CLI
+
+[![Versão](https://img.shields.io/badge/versão-v0.2.0-0a6f94)](https://startautomation.com.br/autocad-cli/)
+[![Código](https://img.shields.io/badge/código-proprietário-07131d)](LICENSE)
+[![Plataforma](https://img.shields.io/badge/plataforma-Windows%20x64-0e7a5f)](https://startautomation.com.br/autocad-cli/)
+[![Teste](https://img.shields.io/badge/teste-14%20dias%20grátis-0a7f3f)](https://startautomation.com.br/autocad-cli/#teste)
+
+**Automação de linha de comando orientada a agentes de IA para AutoCAD e desenhos DWG/DXF no Windows.**
+
+O `cad` expõe **44 verbos JSON** distribuídos em **3 anéis de execução** — engine ASCII DXF 100% offline (Ring 0), processamento headless via `accoreconsole.exe` (Ring 1B) e sessão viva via COM late-bound na Running Object Table (Ring 1A). Todo verbo de escrita roda primeiro em modo simulação (*dry-run*) até receber `--apply`, todas as entidades são endereçadas por `Handle` DWG hexadecimal permanente (nunca por índices frágeis), zero DLLs da Autodesk são redistribuídas e seus desenhos nunca saem da sua estação de trabalho.
+
+> Produto comercial independente da **START Automação Industrial Ltda** (CNPJ `67.756.261/0001-07`). Sem afiliação, autorização ou endosso da Autodesk, Inc.
+
+## Por que 3 Anéis de Execução?
+
+| Anel | Motor | Toca o AutoCAD? | Ideal para |
+|---|---|---|---|
+| **Ring 0** | Engine DXF gerenciada + specs (.NET puro) | **Não** (funciona até sem AutoCAD instalado) | `dxf-info`, `dxf-layers`, `dxf-blocks`, `dxf-entities`, `dxf-attrs`, `dxf-audit`, `dxf-set-attr`, `dxf-set-layer`, `dxf-create`, `spec-check`/`show`/`set` |
+| **Ring 1B** | `accoreconsole.exe` headless | Processo isolado sem interface gráfica | `convert` (DWG↔DXF), `purge --regapps`, `audit --fix`, `plot-pdf` (PDF vetorial), `console-run`, `batch`, `build --dwg --pdf` |
+| **Ring 1A** | COM late-bound via ROT (`--pid`) | Sessão viva do AutoCAD (mutex `Global\AutoCadCli.Ring1`) | `info`, `doctor`, `sandbox`, `open`, `save`, `layers`, `blocks`, `entities`, `attrs`, `xrefs`, `layouts`, `sysvar`, `draw`, `insert-block`, `set-attr`, `set-layer` com `StartUndoMark`/`EndUndoMark` |
+
+## Instalação em 1 linha (zero UAC)
+
+No PowerShell 7 (`pwsh`), sem privilégios de administrador e sem Python:
+
+```powershell
+irm https://startautomation.com.br/autocad-cli/install.ps1 | iex
+```
+
+O instalador verifica o hash SHA-256, instala em `%USERPROFILE%\.agents\skills\autocad-cli`, configura o `PATH` do usuário, cria as junctions de skill (Claude Code, Codex, Antigravity), localiza `cad.lic` em Downloads e valida tudo com `cad init`. Atualize depois com `cad update --apply`.
+
+**Requisitos:** Windows 10 ou 11 x64 (`.NET Framework 4.8` já incluso) e PowerShell 7 (`pwsh`). O Ring 0 funciona sem AutoCAD; Ring 1A e Ring 1B operam sobre o AutoCAD já licenciado na sua máquina (verificado no AutoCAD 2027 `R26.0`).
+
+## Catálogo dos 44 verbos
+
+Veja o resumo em **[docs/VERBS.md](docs/VERBS.md)** ou a referência web completa em **[startautomation.com.br/autocad-cli/verbos/](https://startautomation.com.br/autocad-cli/verbos/)**.
+
+## Teste grátis e licença perpétua
+
+- **Teste grátis de 14 dias:** peça com seu e-mail corporativo em **[startautomation.com.br/autocad-cli/](https://startautomation.com.br/autocad-cli/)** (sem cartão e sem cobrança automática).
+- **Licença perpétua — R$ 850 (lote de lançamento):** pagamento único por máquina, **nunca expira** e funciona **100% offline** durante toda a sua vida útil.
+
+## Segurança e jurídico
+
+- **Política de segurança:** [SECURITY.md](SECURITY.md)
+- **Licença proprietária:** [LICENSE](LICENSE)
+- **EULA comercial:** [startautomation.com.br/autocad-cli/eula](https://startautomation.com.br/autocad-cli/eula)
+- **Suporte comercial e técnico:** `carlos@startautomation.com.br` — [startautomation.com.br/autocad-cli/](https://startautomation.com.br/autocad-cli/)
