@@ -2,7 +2,7 @@
 
 # Verbs
 
-44 verbs across Ring 0 (offline), Ring 1A (live ROT COM), and Ring 1B (headless `accoreconsole.exe`).
+91 verbs across Ring 0 (offline), Ring 1A (live ROT COM), Ring 1B (headless `accoreconsole.exe`), and Ring 1C (in-process `Cad.Plugin`).
 
 
 ## `version`
@@ -36,6 +36,14 @@ Data keys: verbs?, globalOptions?, envelope?, verb?, Verb?, Usage?, Summary?, mo
 Live AutoCAD sessions visible in the Windows Running Object Table (moniker, pid, progId) plus running acad.exe processes and ring1Busy mutex status (Ring 0). Example: cad sessions
 
 Data keys: ring1Busy, acadProcesses, hint?; items[]: moniker, pid, progId?; count (shown? with --limit/--digest); acadProcesses[]: pid, title, path?
+
+## `plugin-status`
+
+`plugin-status` (Ring 0)
+
+Inspects Ring-1C Cad.Plugin build artifacts, zero-UAC AutoCAD-CLI.bundle installation/sync status, and pings live AutoCAD per-PID Named Pipes (`--pid N` optional) without holding the Ring-1A COM mutex (Ring 0). Example: cad plugin-status
+
+Data keys: loaded, bundleInstalled, bundleInSync, bundlePath, bundleFlavors, runtimePlugins, livePipes, next?; runtimePlugins[]: flavor, path, bytes; livePipes[]: pid, pipeName, loaded, pluginVersion?, clr?, host?, documentCount?, activeDocument?, acadVersion?, error?
 
 ## `where`
 
@@ -247,7 +255,7 @@ Data keys: document; items[]: name, handle, entityCount, isLayout, isXref; count
 
 ## `entities`
 
-`entities [--file FILE] [--expect FILE] [--layer L] [--type T] [--handle H] [--limit N] [--digest]` (Ring 1A)
+`entities [--layout NAME] [--file FILE] [--expect FILE] [--layer L] [--type T] [--handle H] [--limit N] [--digest]` (Ring 1A)
 
 Lists ModelSpace entities of the active drawing in live AutoCAD with persistent hex Handle, type, layer, and coordinates (Ring 1A). Example: cad entities --layer CUT
 
@@ -255,7 +263,7 @@ Data keys: document; items[]: handle, type, layer, start?, end?, center?, positi
 
 ## `attrs`
 
-`attrs [--file FILE] [--expect FILE] [--block NAME] [--tag TAG] [--handle H] [--limit N] [--digest]` (Ring 1A)
+`attrs [--layout NAME] [--file FILE] [--expect FILE] [--block NAME] [--tag TAG] [--handle H] [--limit N] [--digest]` (Ring 1A)
 
 Extracts block-reference attributes (insertHandle, attribHandle, block, layer, tag, value) from the active drawing in live AutoCAD (Ring 1A). Example: cad attrs --block TITLE_A3
 
@@ -295,7 +303,7 @@ Data keys: free-form
 
 ## `set-attr`
 
-`set-attr [--handle ATTRIB_OR_INSERT_H] [--block NAME] [--tag TAG] --value VAL [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`set-attr [--handle ATTRIB_OR_INSERT_H] [--block NAME] [--tag TAG] --value VAL [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
 
 Updates live block attribute(s) by persistent hex `attribHandle` or `insertHandle` (+ `--tag`) or `--block` + `--tag` inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`; honors sandbox and active-changed guards. Example: cad set-attr --handle 1A3F --value REV-C --apply
 
@@ -303,7 +311,7 @@ Data keys: document, changed, changes, saved, sandbox?, policy?, next?; changes[
 
 ## `set-layer`
 
-`set-layer [--handle H] [--from-layer L] [--type T] --layer TARGET [--create-layer] [--color N] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`set-layer [--handle H] [--from-layer L] [--type T] --layer TARGET [--create-layer] [--color N] [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
 
 Reassigns live entity layer(s) by persistent hex `Handle`, `--from-layer`, or `--type` inside an UndoMark (Ring 1A). `--create-layer` creates TARGET first; dry-run previews unless `--apply`. Example: cad set-layer --handle 1A20 --layer CUT --create-layer --apply
 
@@ -311,19 +319,387 @@ Data keys: document, layer, layerCreated, changed, changes, saved, sandbox?, pol
 
 ## `draw`
 
-`draw --kind KIND [--from P] [--to P] [--center P] [--radius R] [--start-deg A] [--end-deg B] [--points PTS] [--closed] [--width W] [--height H] [--text T] [--layer L] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`draw --kind KIND [--from P] [--to P] [--center P] [--radius R] [--start-deg A] [--end-deg B] [--points PTS] [--closed] [--width W] [--height H] [--text T] [--layer L] [--layout NAME] [--file FILE] [--expect FILE] [--headless] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1A)
 
-Creates a 2D entity (`line`, `circle`, `arc`, `lwpolyline`, `rect`, `text`, `point`) in live ModelSpace using strict `double[3]` / flat `double[2*N]` marshalling inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`. Example: cad draw --kind circle --center 50,50 --radius 10 --layer CUT --apply
+Creates a 2D entity (`line`, `circle`, `arc`, `lwpolyline`, `rect`, `text`, `point`) in live ModelSpace using strict `double[3]` / flat `double[2*N]` marshalling inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`. `--headless` writes into `--file` through Cad.Plugin without a running AutoCAD (`--out` for a copy); new handles are in `data.created`. Example: cad draw --kind circle --center 50,50 --radius 10 --layer CUT --apply
 
-Data keys: document, kind, layer?, saved, sandbox?, policy?, created, handle?, next?
+Data keys: document, kind?, saved?, handle?, mode, pid?, target?, written, sandbox?, policy?, handles?, created, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
 
 ## `insert-block`
 
-`insert-block --block NAME [--at P] [--scale S] [--rotation DEG] [--layer L] [--attrs K=V] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`insert-block --block NAME [--at P] [--scale S] [--rotation DEG] [--layer L] [--attrs K=V] [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
 
 Inserts a block reference in live ModelSpace (converting `--rotation` degrees to radians) and optionally populates `--attrs TAG=VAL,TAG2=VAL2` inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`. Example: cad insert-block --block TITLE_A3 --at 0,0 --attrs REV=A --apply
 
 Data keys: document, block, at, scale, rotationDeg, layer?, saved, sandbox?, policy?, inserted, handle?, attrsSet?, next?
+
+## `new-drawing`
+
+`new-drawing --out FILE [--template FILE] [--units none|in|ft|mm|cm|m] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Creates a new empty DWG (or DXF by extension) from scratch or from a `.dwt`/`.dwg` `--template`, with INSUNITS/MEASUREMENT set from `--units` (default mm), headlessly through Cad.Plugin in accoreconsole.exe (Ring 1C; `--pid N` uses the live session instead). Dry-run previews; `--apply` writes `--out FILE` (relative paths resolve under workspace/) and refuses overwriting without `--confirm`. Example: cad new-drawing --out scratch/plan.dwg --units mm --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `zoom`
+
+`zoom [--mode extents|window|entity] [--from P] [--to P] [--handle H]` (Ring 1C)
+
+Sets the current view of the live drawing to model extents, a `--from`/`--to` window, or the extents of `--handle H1,H2` entities through Cad.Plugin (Ring 1C, `--pid N` when several acad.exe run). Changes the view only and writes nothing. Example: cad zoom --mode entity --handle 2A
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `erase`
+
+`erase --handle H [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Erases entities by persistent hex Handle (`--handle H1,H2`) inside one transaction. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad erase --file scratch/plan.dwg --handle 2A,2B --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `move`
+
+`move --handle H --delta DX,DY[,DZ] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Moves entities by a displacement vector. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad move --handle 2A --delta 100,0 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `copy`
+
+`copy --handle H --delta DX,DY[,DZ] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Copies entities by a displacement vector and returns the new handles under `data.created`. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad copy --handle 2A --delta 0,50 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `rotate`
+
+`rotate --handle H --base P --angle DEG [--layout NAME] [--axis x|y|z] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Rotates entities about `--base` by `--angle` degrees (counter-clockwise positive). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. `--axis` picks the WCS axis through `--base` (default z). Example: cad rotate --handle 2A --base 0,0 --angle 90 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `scale`
+
+`scale --handle H --base P --factor S [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Scales entities about `--base` by `--factor` (> 0). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad scale --handle 2A --base 0,0 --factor 2 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `mirror`
+
+`mirror --handle H --from P [--to P] [--erase-source] [--layout NAME] [--plane xy|yz|zx] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Mirrors entities across the axis `--from`-`--to`, keeping the source unless `--erase-source`; new handles under `data.created`. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. `--plane` mirrors across that WCS plane through `--from` instead of the `--from`-`--to` line. Example: cad mirror --handle 2A --from 0,0 --to 0,100 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `offset`
+
+`offset --handle H --distance D [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Offsets curves (line, arc, circle, polyline) by `--distance` (the sign picks the side); new handles under `data.created`. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad offset --handle 2C --distance 5 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `fillet`
+
+`fillet --handle H1,H2 [--radius R] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Fillets two Line entities: trims or extends both to the tangent points and adds the arc (`--radius 0`, the default, makes a sharp corner). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad fillet --handle 2A,2B --radius 10 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `trim`
+
+`trim --handle H --edges H1,H2 --at P [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Trims one curve at its intersections with the `--edges` cutting entities, removing the piece nearest `--at`; the remaining pieces get new handles under `data.created`. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad trim --handle 2A --edges 2B --at 150,0 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `array`
+
+`array --handle H [--mode rect|polar] [--rows N] [--cols N] [--dx D] [--dy D] [--center P] [--count N] [--angle DEG] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Copies entities in a rectangular grid (`--rows` x `--cols` at `--dx`/`--dy`) or a polar pattern (`--count` items about `--center` over `--angle`, default 360), at most 10000 copies. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad array --handle 2A --mode polar --center 0,0 --count 6 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `explode`
+
+`explode --handle H [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Explodes block references, polylines, and other compound entities into their parts (new handles under `data.created`, source erased). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad explode --handle 3F --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `edit-text`
+
+`edit-text --handle H [--text T] [--height H] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Replaces the string and/or height of TEXT, MTEXT, or ATTRIB entities by Handle; `data.changes` lists before and after. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad edit-text --handle 2D --text REV-B --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `set-prop`
+
+`set-prop --handle H [--color N] [--linetype NAME] [--lineweight N] [--ltscale S] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Sets entity color (ACI 0-256), loaded linetype, lineweight (hundredths of mm, -1 ByLayer), linetype scale, or existing layer by Handle. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad set-prop --handle 2A --color 1 --lineweight 50 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `layer-set`
+
+`layer-set --name L [--color N] [--linetype NAME] [--lineweight N] [--on BOOL] [--frozen BOOL] [--locked BOOL] [--plot BOOL] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Creates layer L when missing and sets its color, linetype, lineweight, on, frozen, locked, and plot state (`true|false`); refuses freezing the current layer. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad layer-set --name WALL --color 1 --locked false --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `define-block`
+
+`define-block --name NAME [--base P] [--handle H] [--entities-file FILE] [--erase-source] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Creates block definition NAME (base point `--base`, default 0,0) from copies of existing entities (`--handle`; `--erase-source` removes them) and/or JSON geometry (`--entities-file`, same `kind` shapes as Ring-1C tx-draw: line, circle, point, text, rect). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad define-block --name BOLT --handle 2A,2B --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `dim`
+
+`dim [--kind linear|aligned|radial|diameter|angular] [--from P] [--to P] [--at P] [--handle H] [--angle DEG] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds a dimension: `linear` (rotated by `--angle`, default 0) or `aligned` between `--from`/`--to` with the dimension line through `--at`; `radial`/`diameter` on a CIRCLE or ARC `--handle` (leader at `--angle`, default 45); `angular` between two LINE handles with the arc through `--at`. `--style` picks a dimension style; `data.measurement` is the measured value. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad dim --kind linear --from 0,0 --to 100,0 --at 0,-10 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `hatch`
+
+`hatch --handle H [--pattern NAME] [--scale S] [--angle DEG] [--associative] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Hatches closed boundary curves (`--handle B1,B2`: first is the outer loop) with a predefined pattern (default ANSI31, `SOLID` fills), pattern scale and angle; `--associative` keeps the hatch tied to its boundary. `data.area` reports the hatched area. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad hatch --handle 2F --pattern ANSI31 --scale 2 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `mtext`
+
+`mtext --at P --text T [--width W] [--height H] [--justify TL|TC|TR|ML|MC|MR|BL|BC|BR] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds multiline text (MTEXT format codes such as `\P` for a new paragraph are kept) with wrap width, text height, attachment point, and text style. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad mtext --at 10,200 --text NOTES --width 80 --justify TL --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `mleader`
+
+`mleader --from P --to P --text T [--height H] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds a multileader with its arrowhead at `--from`, landing at `--to`, and MTEXT content `--text`. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad mleader --from 50,40 --to 80,70 --text "COLUMN C1" --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `table`
+
+`table --at P --data-file FILE [--title T] [--row-height H] [--col-width W] [--height H] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds a schedule/BOM TABLE at `--at` (top-left) from a JSON `--data-file` `{"title":..., "headers":[...], "rows":[[...]]}` (at most 5000 rows) with title, header, and data rows, row height, column width, and text height. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad table --at 0,0 --data-file scratch/bom.json --title BOM --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `layout-manage`
+
+`layout-manage --action create|rename|delete|page-setup --name NAME [--new-name NAME] [--paper A0|A1|A2|A3|A4] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Creates (empty, with only the paper viewport), renames, or deletes a paper-space layout, or applies a page setup: DWG To PDF, ISO full-bleed A0-A4 landscape, millimetres, 1:1 layout plot (`--paper`, also accepted on create). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad layout-manage --action create --name A3-PLAN --paper A3 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `viewport`
+
+`viewport --layout NAME [--handle H] --center P --width W --height H [--view-center P] [--scale S] [--fit X1,Y1,X2,Y2] [--lock] [--freeze-layers L1,L2] [--allow-overlap] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Creates a model viewport on layout NAME (or updates `--handle H`) centred at `--center` (paper mm) with `--width`/`--height`, showing model point `--view-center` at `--scale` (paper units per model unit, 0.02 = 1:50), optional `--lock` and layers frozen in this viewport only. Refuses a viewport overlapping another unless `--allow-overlap`. Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. `--fit` takes a model window (e.g. the `bbox` of query-bbox) and sets view centre and scale itself. Example: cad viewport --layout A3-PLAN --center 200,150 --width 380 --height 260 --view-center 50,40 --scale 0.5 --freeze-layers DIM --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `xref-manage`
+
+`xref-manage --action attach|overlay|reload|unload|detach|bind [--path FILE] [--name NAME] [--at P] [--absolute] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Attaches or overlays an external DWG reference (inserted at `--at`, name defaults to the file stem, stored as a relative path unless `--absolute`), or reloads, unloads, detaches, or binds the XREF `--name`. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad xref-manage --action attach --path scratch/grid.dwg --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `publish-pdf`
+
+`publish-pdf --out FILE [--layouts A,B] [--paper A0|A1|A2|A3|A4] [--file FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Plots paper layouts (all non-empty layouts in tab order, skipping layouts that hold only the paper viewport, or `--layouts` in the given order even if empty) into ONE multi-page vector PDF with DWG To PDF through Cad.Plugin's publish engine (Ring 1C: `--file FILE` headless in accoreconsole.exe, else the live acad.exe, `--pid N` when several). Layouts without a DWG To PDF page setup (or all, with `--paper`) plot on ISO full-bleed paper (default A3). Dry-run lists the layouts; `--apply` writes `--out` (sandbox-guarded) and reports `data.pages` counted in the PDF. Example: cad publish-pdf --file scratch/plan.dwg --out scratch/plan.pdf --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `solid-create`
+
+`solid-create --shape box|cylinder|cone|sphere|wedge|torus [--at P] [--size L,W,H] [--radius R] [--height H] [--top-radius R] [--tube R] [--layer NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds a 3D solid in WCS (Ring 1C). `--at` is the minimum corner for box/wedge, the base centre for cylinder/cone, the centre for sphere/torus (default 0,0,0). The receipt lists `solids[]` with volume, centroid and bbox, also in a dry run. Example: cad solid-create --file scratch/m.dwg --shape box --size 4000,200,2800 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `extrude`
+
+`extrude --handle H[,H] --height H [--taper DEG] [--erase-source] [--layer NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Extrudes closed curves or regions along their normal into solids; a negative `--height` goes the other way. Example: cad extrude --file scratch/m.dwg --handle 2A --height 3000 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `revolve`
+
+`revolve --handle H[,H] --from P --to P [--angle DEG] [--erase-source] [--layer NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Revolves closed curves or regions around the axis `--from`-`--to` (default 360 degrees). Example: cad revolve --file scratch/m.dwg --handle 2A --from 0,0,0 --to 0,100,0 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `sweep`
+
+`sweep --handle H[,H] --path H [--erase-source] [--layer NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Sweeps closed profiles along the `--path` curve (pipes, trays, mouldings). Example: cad sweep --file scratch/m.dwg --handle 2A --path 2B --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `loft`
+
+`loft --handle H1,H2[,H3] [--erase-source] [--layer NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Lofts one solid through the cross sections, in the order given. Example: cad loft --file scratch/m.dwg --handle 2A,2B --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `boolean`
+
+`boolean --op union|subtract|intersect --handle TARGET --with H[,H] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Changes the TARGET solid with the `--with` solids, which are consumed. An empty result is refused. Example: cad boolean --file scratch/m.dwg --op subtract --handle 2A --with 2B,2C --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `slice`
+
+`slice --handle H[,H] --origin P --normal V [--keep positive|negative|both] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Cuts solids with the plane through `--origin`; `positive` keeps the side `--normal` points to. Example: cad slice --file scratch/m.dwg --handle 2A --origin 0,0,3000 --normal 0,1,2 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `section`
+
+`section --handle H[,H] --origin P --normal V [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Adds the region where the plane cuts each solid and reports its area in `sections[]`; the solids stay whole. Example: cad section --file scratch/m.dwg --handle 2A --origin 0,0,1200 --normal 0,0,1 --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
+
+## `query-bbox`
+
+`query-bbox [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--window X1,Y1,X2,Y2] [--crossing] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Lists model-space entities with `bbox` [minX,minY,minZ,maxX,maxY,maxZ], `size` and `center`, plus the overall `bbox`. `--window` keeps entities fully inside, `--crossing` any that touch it. Read-only; headless with `--file`, else the live drawing. Example: cad query-bbox --file scratch/m.dwg --type 3DSOLID
+
+Data keys: document?, mode, pid?, count, truncated, bbox, items
+
+## `measure`
+
+`measure [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--density KG_M3] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Totals count, length, closed area and solid volume per layer in drawing units; `--density` adds `massKg` from INSUNITS. Read-only. Example: cad measure --file scratch/m.dwg --layer PIPE --density 7850
+
+Data keys: document?, mode, pid?, units, items, total
+
+## `bom`
+
+`bom [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--csv] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Quantity takeoff: block inserts grouped by name, layer and attribute values, solids by layer with volume. `--csv` adds a `csv` string. XREF inserts are skipped. Read-only. Example: cad bom --file scratch/m.dwg --csv --pick csv
+
+Data keys: document?, mode, pid?, count, truncated, items, csv?
+
+## `clash-check`
+
+`clash-check [--layer L[,L]] [--layer-b L[,L]] [--min-volume V] [--limit N] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Intersects 3D solids of model space, blocks and XREFs; each item has both sides (`handle`, `layer`, `source` insert chain), overlap `volume` and `bbox`. Touching faces are not a clash. `--layer` with `--layer-b` tests only that pair of sets. `clean` is false when any pair clashed or could not be computed. Read-only. Example: cad clash-check --file scratch/m.dwg --layer PIPE --layer-b BEAM
+
+Data keys: document?, mode, pid?, solids, pairsTested, count, truncated, clean, items, unchecked
+
+## `dwg-diff`
+
+`dwg-diff --with FILE [--tolerance T] [--limit N] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Compares model space by Handle: `--file` (or the live drawing) is the before side, `--with` the after side. Reports `added`, `removed`, `changed` (with `what` and `maxShift`); differences below `--tolerance` (default 0.005) are ignored. Read-only. Example: cad dwg-diff --file scratch/a.dwg --with scratch/b.dwg
+
+Data keys: document?, mode, pid?, with, tolerance, identical, addedCount, removedCount, changedCount, unchangedCount, added, removed, changed, truncated
+
+## `dxf-diff`
+
+`dxf-diff --file FILE --with FILE [--tolerance T] [--limit N]` (Ring 0)
+
+Same report as dwg-diff for two ASCII DXF files, offline (Ring 0), AutoCAD not needed. Example: cad dxf-diff --file scratch/a.dxf --with scratch/b.dxf
+
+Data keys: file, with, tolerance, identical, addedCount, removedCount, changedCount, unchangedCount, added, removed, changed, truncated
+
+## `library`
+
+`library [--name NAME] [--set k=v[,k=v]]` (Ring 0)
+
+Parametric 2D blocks in millimetres (Ring 0): ABNT sheets sheet-a0..a4, door, window, i-section (your h,b,tw,tf), north. Without --name lists them with their parameters; with --name returns `block`, ready for the `blocks[]` of a scene (insert it by full or base name with an item of kind insert). Example: cad library --name i-section --set h=200,b=100,tw=6,tf=8
+
+Data keys: items?, block?
+
+## `scene-build`
+
+`scene-build --spec FILE --out FILE [--apply] [--confirm]` (Ring 0)
+
+Expands a `cad-building/v1` JSON (millimetres) into a `cad-scene/v1` for scene-apply (Ring 0, AutoCAD not needed): 3D solids at the origin, one dimensioned plan per level to the right, and optional compiled paper-space `layouts[]` from `sheets[]`. Root: `{schema,scene?,levels[{id,elevation,height}],grid?{x[],y[]},walls[{id,level?,from,to,thickness,doors?[{id,offset,width,height}],windows?[{id,offset,width,height,sill}]}],columns[{id,level?,at,size[w,d]}],beams[{id,level?,from,to,width,depth}],slabs[{id,level?,points,thickness,holes?[[x,y,...]]}],stairs[{id,level?,from,width,angle?,risers?}],rooms[{id,level?,name,points,use?}],pipes[{id,level?,from[x,y,z],to,diameter}],trays[{id,level?,from,to,width,height,elevation?}],pads[{id,level?,at,size,height}],roofs[{id,level?,at,size[length,width],rise}],sheets?[{id,size?:A0..A4,scale?,title?{title?,project?,author?,date?},views[{kind:plan,level}|{kind:section,axis:x|y,at,look?:+|-,label?}|{kind:elevation,side:N|S|E|W}|{kind:roof}|{kind:schedule,tables?:[areas,doors,windows]}]}]}`. Solids are cut so they do not overlap (column, beam, stair, slab, pad, walls); `slabs[].holes` subtract openings through a slab; a stair opens the slab it climbs into; `stairs[].risers` (integer >= 2) overrides the computed riser count; `rooms[].use` is living|bedroom|bath|kitchen|service|garage|circulation|other (default other); opening `offset` runs from the wall's `from` end; pipe `z` is relative to the level elevation; `pads` are equipment pads standing on the level (not footings); a flat roof is a slab on a top level, `roofs` are gables on top of their level, ridge along x; pipes and trays are never cut, so run clash-check; each sheet compiles scaled 2D plan, section, elevation, roof, or unscaled schedule views into an ABNT NBR 10068 frame and title block (default A3, 1:50; schedule-only sheets write `S/E`), and every plan view marks all section planes of the spec. Returns `rooms` (areas), `stairs` (geometry and `headroomMm`), `openings` (world centre-line coordinates and faced rooms), `schedules` (`areas`, `doors`, `windows`), `warnings` (solids inside a stair's 2100 mm headroom volume), and `sheets` (`id`, `size`, `scale`, `counts` with `dims`, `roomTags`, `doors`, `garageDoors`, `windows`, `stairs`, `levelMarks`, `sectionWalls`, `elevationOpenings`, `roofs`, `scheduleRows`). Dry run unless `--apply`. Example: cad scene-build --spec scratch/house.json --out scratch/house-scene.json --apply
+
+Data keys: spec, target, written, scene, levels, solids, items, rooms, stairs, openings, schedules, warnings, sheets, sandbox?, policy?, next?; schedules: areas, doors, windows; sheets[]: id, size, scale, counts; sheets[].counts: dims, roomTags, doors, garageDoors, windows, stairs, levelMarks, sectionWalls, elevationOpenings, roofs, scheduleRows
+
+## `rules-check`
+
+`rules-check --spec FILE --pack FILE` (Ring 0)
+
+Evaluates a `cad-rules/v1` data rule pack (`--pack`) against a `cad-building/v1` building spec (`--spec`) offline (Ring 0, read-only), returning `count`, `failCount`, and `items[]` (`rule`, `target`, `value`, `limit`, `pass`) with `ok: true` even when rules fail. Targets and metrics: `stair` (`riserMm`, `treadMm`, `blondelMm`, `widthMm`, `headroomMm`), `room` (`areaM2`, `windowRatio`, `ceilingMm`), `door` (`widthMm`); optional filters: `use`, `exceptUse`, `ids`, `exterior`. `docs/rules-example.json` is an example only: the CLI checks rules, it never certifies compliance. Example: cad rules-check --spec workspace/scratch/building.json --pack docs/rules-example.json
+
+Data keys: spec, pack, count, failCount, items; items[]: rule, target, value, limit, pass
+
+## `scene-apply`
+
+`scene-apply --spec FILE [--limit N] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Compiles a `cad-scene/v1` or `cad-building/v1` JSON (expanded in Ring 0) into model space and any paper `layouts[]` in ONE transaction. Items carry a stable `id` unique across model and all layouts: a rerun leaves equal items alone, replaces changed, moved or hand-edited ones, and removes ids no longer listed across model and paper layouts (same `scene` name only; untagged entities are never touched). Root: `{schema,scene?,layers?[{name,color}],blocks?[{name,base?,entities}],entities?[],layouts?[{name,size?:A0..A4,entities[]}]}`. Missing layouts are created with a DWG To PDF page setup (default A3), and unnamed empty default `Layout1`/`Layout2` are removed when `layouts[]` is present. Item kinds: line(from,to) circle(center,radius) arc(center,radius,startDeg,endDeg) lwpolyline(points,closed,elevation) rect(from,width,height) text(at,text,height) point(at) insert(block,at,rotation,scale) box/wedge(at,size) cylinder(at,radius,height) cone(at,radius,height,topRadius) sphere(at,radius) torus(at,radius,tube) prism(points,height,elevation) pipe(from,to,radius) gable(at,size=length,width,rise) mtext(at=middle-center,text,height,width) dim(from,to,at,height,factor) hatch(points,pattern,scale), each with optional `layer`; solids take CSG lists `union`/`subtract`/`intersect`; unknown keys are refused. `insert.block` may name a declared library block by base name when unambiguous. Dry run reports the same counts without creating layouts. `--layout` compiles a single-space spec into that paper layout instead (refused with `option-conflict` when the spec defines `layouts[]`). Relative `--spec` and `--file` paths not found in the current directory fall back to `workspace/`. Example: cad scene-apply --file scratch/m.dwg --spec scratch/scene.json --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, scene, addedCount, updatedCount, removedCount, unchangedCount, added, updated, removed, duplicates, layouts?, layoutsCreated?, applyMs, savedPath?, next?
+
+## `scene-extract`
+
+`scene-extract --out FILE [--scene NAME] [--file FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Writes the stored item specs of one scene (model space under `entities[]` and paper layouts under `layouts[]`) back to a `cad-scene/v1` JSON; `drifted` lists ids edited since scene-apply wrote them (layers and blocks are not exported). Example: cad scene-extract --file scratch/m.dwg --out scratch/scene.json --apply
+
+Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, scene, count, drifted, otherScenes, layouts?, out?, next?
+
+## `preview`
+
+`preview --out FILE [--file FILE] [--layout NAME] [--view top|front|right|iso-sw|iso-ne] [--window X1,Y1,X2,Y2] [--size N] [--grid] [--hidden] [--mono] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+
+Plots model space (or one paper `--layout`) to a PNG to look at the drawing (Ring 1C, headless with `--file`, else live). `--size` is the long side in pixels (400..4000, default 1600). `--window` is in view-plane units (world XY for `--view top`); without it the entity extents are used. `--grid` adds coordinate rulers. `--hidden` removes hidden lines, so 3D solids read as solids. `--mono` plots every color black (pale colors vanish on white). `worldBounds` is the window the picture covers, `widthPx`/`heightPx` the final image. Example: cad preview --file scratch/plan.dwg --out scratch/plan.png --grid --apply
+
+Data keys: document?, mode, pid?, target, grid, path, view, layout, worldBounds, widthPx, heightPx, bytes?, written, sandbox?, policy?, next?
 
 ## `spec-check`
 
