@@ -1,11 +1,13 @@
 English · [Português (Brasil)](README.pt-BR.md)
 
-# AutoCAD-CLI
-
+# AutoCAD-CLI — AI for AutoCAD and DWG/DXF from your agent
 [![Version](https://img.shields.io/badge/version-v0.2.0-0a6f94)](https://startautomation.com.br/en/autocad-cli/)
 [![Source](https://img.shields.io/badge/source-proprietary-07131d)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0e7a5f)](https://startautomation.com.br/en/autocad-cli/)
 [![License](https://img.shields.io/badge/trial-14%20days%20free-0a7f3f)](https://startautomation.com.br/en/autocad-cli/#teste)
+
+
+> **Not an MCP server.** AutoCAD-CLI is a command line: any AI agent that runs terminal commands (Claude Code, Codex, GitHub Copilot, Cursor, Gemini CLI) drives it and reads JSON back. [CLI vs MCP vs vendor AI, compared](https://startautomation.com.br/autocad-cli/ia-e-mcp/) (in Portuguese).
 
 **AI-first command-line automation for AutoCAD and DXF/DWG drawings on Windows.**
 
