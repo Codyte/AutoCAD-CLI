@@ -1,7 +1,7 @@
 [English](README.md) · Português (Brasil)
 
 # AutoCAD-CLI — IA no AutoCAD e em DWG/DXF pelo seu agente
-[![Versão](https://img.shields.io/badge/versão-v0.7.0-0a6f94)](https://startautomation.com.br/autocad-cli/)
+[![Versão](https://img.shields.io/badge/versão-v0.7.1-0a6f94)](https://startautomation.com.br/autocad-cli/)
 [![Código](https://img.shields.io/badge/código-proprietário-07131d)](LICENSE)
 [![Plataforma](https://img.shields.io/badge/plataforma-Windows%20x64-0e7a5f)](https://startautomation.com.br/autocad-cli/)
 [![Teste](https://img.shields.io/badge/teste-14%20dias%20grátis-0a7f3f)](https://startautomation.com.br/autocad-cli/#teste)
@@ -42,7 +42,7 @@ Veja o resumo completo em **[docs/VERBS.md](docs/VERBS.md)** ou a referência we
 ## Teste grátis e licença perpétua
 
 - **Teste grátis de 14 dias:** peça com seu e-mail em **[startautomation.com.br/autocad-cli/](https://startautomation.com.br/autocad-cli/)** (sem cartão e sem cobrança automática).
-- **Licença perpétua — R$ 850 (lote de lançamento):** pagamento único por máquina, **nunca expira** e funciona **100% offline** durante toda a sua vida útil.
+- **Licença perpétua — R$ 850 (lote de lançamento):** pagamento único por máquina, **nunca expira** ativada uma única vez pela internet e depois **100% offline**.
 
 ## Segurança e jurídico
 
