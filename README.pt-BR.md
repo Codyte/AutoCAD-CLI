@@ -1,7 +1,7 @@
 [English](README.md) · Português (Brasil)
 
 # AutoCAD-CLI — IA no AutoCAD e em DWG/DXF pelo seu agente
-[![Versão](https://img.shields.io/badge/versão-v0.7.1-0a6f94)](https://startautomation.com.br/autocad-cli/)
+[![Versão](https://img.shields.io/badge/versão-v0.7.2-0a6f94)](https://startautomation.com.br/autocad-cli/)
 [![Código](https://img.shields.io/badge/código-proprietário-07131d)](LICENSE)
 [![Plataforma](https://img.shields.io/badge/plataforma-Windows%20x64-0e7a5f)](https://startautomation.com.br/autocad-cli/)
 [![Teste](https://img.shields.io/badge/teste-14%20dias%20grátis-0a7f3f)](https://startautomation.com.br/autocad-cli/#teste)
