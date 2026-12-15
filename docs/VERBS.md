@@ -2,7 +2,7 @@
 
 # Verbs
 
-91 verbs across Ring 0 (offline), Ring 1A (live ROT COM), Ring 1B (headless `accoreconsole.exe`), and Ring 1C (in-process `Cad.Plugin`).
+96 verbs across Ring 0 (offline), Ring 1A (live ROT COM), Ring 1B (headless `accoreconsole.exe`), and Ring 1C (in-process `Cad.Plugin`).
 
 
 ## `version`
@@ -23,11 +23,11 @@ Data keys: installs, progIdVersionIndependent, registeredProgIds, coreConsolePat
 
 ## `help`
 
-`help [VERB] [--usage] [--option NAME] [--full] [--all] [--index]` (Ring 0)
+`help [VERB] [--usage] [--option NAME] [--search QUERY] [--max N] [--limit N] [--compact] [--full] [--all] [--index] [--json] [--schema]` (Ring 0)
 
-Layered help contract for AutoCAD-CLI verbs and options. Bare `help` prints the task index; `--index` prints one short line per verb; `--all` prints the full text listing; `help VERB --usage` prints signature and one example; `help VERB` prints usage and summary; `help VERB --full` prints the complete JSON contract; `help VERB --option NAME` prints one option; `help --full` prints the whole contract as JSON. Example: cad help env --usage
+Layered help contract for AutoCAD-CLI verbs and options. Bare `help` prints the task index; `--index` prints one short line per verb; `--all` prints the full text listing; `--json` returns the standard JSON envelope for bare `help`, `--index`, and `--all` (all other `help` forms already return JSON); `help VERB --schema` returns a compact JSON input schema (`<= 5 KB`) for spec-driven verbs (`scene-apply`, `scene-build`, `rules-check`, `batch`, `table`, `dxf-create`); `--search QUERY` runs offline PT/EN semantic keyword search across verbs, options, and descriptions (optional `--limit N` / `--max N`, default 8, and `--compact` for verb/ring/signature only); `help VERB --usage` prints signature and one example; `help VERB` prints usage and summary; `help VERB --full` prints the complete JSON contract; `help VERB --option NAME` prints one option; `help --full` prints the whole contract as JSON. Example: cad help env --usage
 
-Data keys: verbs?, globalOptions?, envelope?, verb?, Verb?, Usage?, Summary?, more?, option?, usage?, global?, notes?, example?, full?, see?
+Data keys: verbs?, globalOptions?, envelope?, verb?, Verb?, Usage?, Summary?, more?, option?, usage?, global?, notes?, example?, full?, see?, query?, totalMatched?, matches?, count?, items?, summary?, tasks?, layeredHelp?, schema?; matches[]: verb, score, signature, summary; items[]: verb, ring, summary; tasks[]: task, verbs
 
 ## `sessions`
 
@@ -61,13 +61,21 @@ Reads a repository knowledge-base document (such as docs/COM-QUIRKS.md) safely i
 
 Data keys: path?, text?, bytes?, truncated?, count?, items?
 
+## `feedback`
+
+`feedback [--draft] [--out FILE] [--max N] [--file PATH] [--apply]` (Ring 0)
+
+Drafts (`--draft`), previews (dry-run), or posts (`--apply`) a redacted Markdown friction report to the vendor (Ring 0). `--draft` triages unsent telemetry into `workspace/feedback.md`; otherwise copy `references/feedback-template.md` to `workspace/feedback.md`, replace all `{{...}}` placeholders, then run with `--apply` when the user asks to send (no second confirmation; requires `cad.lic`). Example: cad feedback --file workspace/feedback.md
+
+Data keys: file?, url?, applied?, bytes, frictions, sha256?, redacted?, text?, warning?, next?, id?, prunedTelemetryFiles?, drafted?, outFile?, cursorSince?, scanned?, filteredNoise?
+
 ## `dxf-info`
 
 `dxf-info --file FILE` (Ring 0)
 
-Inspects an ASCII DXF offline (Ring 0): version, units, handle seed, layer/block/entity/attribute counts, counts by entity type, and overall bounding box. Example: cad dxf-info --file workspace/scratch/plate.dxf
+Inspects an ASCII DXF offline (Ring 0) using the `cad-index/v2` cache under `workspace/index/`: version, units, handle seed, layer/block/entity/attribute counts, compact counts by `byLayer` x type and `byType`, `topBlocks` by insert count, `xrefs` with status, `totals`, `truncated`, `bbox`, `indexPath`, and `cached` (< 4 KB even for 100k entities). Counting rule (shared with `info --file`): counts all model-space and paper-space entities, resolves dynamic block `*U..` inserts to effective block names without exploding inserts, and ignores block-definition contents and `VERTEX`/`SEQEND`/`ATTRIB` sub-entities. Writing the cache is not a drawing write. Example: cad dxf-info --file workspace/scratch/plate.dxf
 
-Data keys: file, bytes, acadVersion, insUnits, units, handSeed, layerCount, blockCount, entityCount, attributeCount, byType, bbox?; bbox: min, max, size
+Data keys: file, bytes, acadVersion, insUnits, units, handSeed, layerCount, blockCount, entityCount, total, attributeCount, byType, byLayer, topBlocks, xrefs, totals, truncated, indexPath, cached, bbox?; bbox: min, max, size; topBlocks[]: name, count; xrefs[]: name, path, status; totals: entities, layers, activeLayers, blocks, insertedBlocks, inserts, xrefs
 
 ## `dxf-layers`
 
@@ -87,11 +95,11 @@ Data keys: file; items[]: name, handle, system, basePoint, entityCount, attdefTa
 
 ## `dxf-entities`
 
-`dxf-entities --file FILE [--layer L] [--type T] [--handle H] [--limit N] [--digest]` (Ring 0)
+`dxf-entities --file FILE [--layer L] [--type T] [--block B] [--layout NAME] [--bbox X1,Y1,X2,Y2] [--text SUBSTRING] [--group-by F[,F]] [--handle H] [--limit N] [--digest]` (Ring 0)
 
-Lists DXF entities with persistent hex Handle (group 5), type, layer, space, geometry summary, and bbox offline (Ring 0). `--layer`, `--type`, and `--handle` accept comma-separated filters. Example: cad dxf-entities --file workspace/scratch/plate.dxf --layer CUT
+Lists or groups DXF entities with persistent hex Handle (group 5) offline (Ring 0). Without filters (or bare `--handle`), reads full DXF geometry (`space`, `start`, `end`, `center`, `radius`, `length`, `bbox`); with any filter or `--group-by` (`layer`, `type`, `block`, `layout`), answers from the `cad-index/v2` cache under `workspace/index/` (rows carry `handle`, `type`, `layer`, `layout`, `bbox?`, `text?`, `block?`, capped under 100 KB with `truncated`). `--layer`, `--type`, `--block`, `--layout`, and `--handle` accept comma-separated lists; `--bbox` matches entities overlapping X1,Y1..X2,Y2; `--text` matches case-insensitive substrings; `--group-by F[,F]` returns `groups[]` (`{<field>:value..., count}`) and `total`. Example: cad dxf-entities --file workspace/scratch/plate.dxf --group-by layer
 
-Data keys: file; items[]: handle, type, layer, space, start?, end?, center?, radius?, length?, closed?, vertexCount?, position?, text?, block?, attrCount?, bbox?; count (shown? with --limit/--digest)
+Data keys: file, groups?, total?, truncated?, indexPath?, cached?; items[]: handle, type, layer, space?, layout?, start?, end?, center?, radius?, length?, closed?, vertexCount?, position?, text?, block?, attrCount?, bbox?; count (shown? with --limit/--digest); groups[]: layer?, type?, block?, layout?, count
 
 ## `dxf-attrs`
 
@@ -169,25 +177,25 @@ Data keys: source, target, layout, paper, scriptPreview, sandbox?, policy?, writ
 
 `console-run --script FILE [--file INPUT] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1B)
 
-Runs a custom `.scr` script headlessly in accoreconsole.exe (Ring 1B) wrapped with `_FILEDIA 0`, `_CMDDIA 0`, AutoLISP JSON sentinel verification, and a hard `--timeout` watchdog (default 120 s). Dry-run previews the script; `--apply` executes against a scratch copy of `--file`. Example: cad console-run --script workspace/scratch/custom.scr --file workspace/scratch/panel.dwg --apply
+Runs a custom `.scr` script headlessly in accoreconsole.exe (Ring 1B) wrapped with `_FILEDIA 0`, `_CMDDIA 0`, AutoLISP JSON sentinel verification, and a hard `--timeout` watchdog (default 120 s). Dry-run previews the script; `--apply` executes against a scratch copy of `--file`. When `--out FILE` is given, an existing target is backed up and restored on failure, and if the script saved via `_QSAVE` (or omitted `_SAVEAS`), the modified scratch DWG is copied automatically to `--out`. Note: ActiveX/COM AutoLISP (`vl-load-com`, `vla-*`, `vlax-ename->vla-object`) is NOT available in accoreconsole.exe; use vanilla AutoLISP (`entget`/`ssget`) or Ring-1C plugin verbs instead. Example: cad console-run --script workspace/scratch/custom.scr --file workspace/scratch/panel.dwg --out workspace/scratch/out.dwg --apply
 
 Data keys: script, source?, target?, scriptPreview, sandbox?, policy?, executed, exitCode?, bytes?, coreConsole?, sentinel?, stdoutTail?, next?
 
 ## `batch`
 
-`batch [--script FILE] [--inline TEXT] [--check] [--fail-fast] [--digest] [--apply] [--confirm]` (Ring 1B)
+`batch [--script FILE] [--inline TEXT] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--check] [--fail-fast] [--digest] [--apply] [--confirm]` (Ring 1B)
 
-Runs multiple CLI verbs in sequence from a JSON `--script FILE` or semicolon-separated `--inline` string (Ring 1B). Passing top-level `--apply` propagates `--apply` to every write step (or pass `--apply` individually on inner steps). Supports `@sandbox` (last sandbox/dxf-create/convert target) and `$ref:ID.PATH` token substitution; `--check` validates all steps without running (refuses `--apply`). Example: cad batch --inline "dxf-create --out scratch/a.dxf --apply; dxf-audit --file @sandbox"
+Runs multiple CLI verbs in sequence from a JSON `--script FILE` or semicolon-separated `--inline` string (Ring 1B). With `--file FILE` (and optional `--out FILE`), runs all Ring-1C plugin steps in ONE single-process accoreconsole.exe session and saves once at the end. Passing top-level `--apply` propagates `--apply` to every write step (or pass `--apply` individually on inner steps). Supports `@sandbox` (last sandbox/dxf-create/convert target) and `$ref:ID.PATH` token substitution; `--check` validates all steps without running (refuses `--apply`). Example: cad batch --file workspace/scratch/plan.dwg --out workspace/scratch/out.dwg --script ops.json --apply
 
 Data keys: script, check, ok, failed, skipped, exitCode; items[]: index, verb, id?, skipped?, reason?, dryRun?, data?, ok?, ms?, error?; count (shown? with --limit/--digest)
 
 ## `info`
 
-`info [--brief]` (Ring 1A)
+`info [--file FILE] [--brief] [--acad PATH] [--timeout N]` (Ring 1A)
 
-Reports live AutoCAD session version, PID, ROT moniker, quiescence, active drawing, and open documents (Ring 1A). `--brief` returns compact document entries. Example: cad info
+Reports live AutoCAD session info (Ring 1A, never cached) or a compact (< 4 KB) cached `cad-index/v2` summary of a `.dxf` (Ring 0) or `.dwg` (Ring 1B) drawing. Without `--file`: reports PID, ROT moniker, version, quiescence, active drawing, and open documents (`--brief` returns compact document entries). With `--file FILE`: reads or builds the `workspace/index/*.v2.jsonl` cache (`byLayer` x type, `byType`, `total`, `bbox`, `units`, `topBlocks`, `xrefs` with status, `totals`, `truncated`, `indexPath`, `cached`); `.dwg` runs one headless accoreconsole.exe pass on a scratch copy (`--acad`, `--timeout`) and subsequent calls on an unchanged file start no accoreconsole. Index JSONL row schema (`cad-index/v2`): each entity line stores `bbox` as a 6-float array `[minX,minY,minZ,maxX,maxY,maxZ]` (or null), raw `text`, and `plainText` (stripped of MTEXT escape codes); query it offline with `cad index-query`. Counting rule (shared with `dxf-info`): counts all model-space and paper-space entities, resolves dynamic block `*U..` inserts to effective block names without exploding inserts, and ignores block-definition contents and `VERTEX`/`SEQEND`/`ATTRIB` sub-entities. Writing the cache is not a drawing write. Example: cad info --file workspace/scratch/panel.dwg
 
-Data keys: pid, moniker, version, isQuiescent, activeDocument?, documents; documents[]: path?, name, saved, readOnly?, active, sandbox?
+Data keys: pid?, moniker?, version?, isQuiescent?, activeDocument?, documents?, file?, bytes?, acadVersion?, insUnits?, units?, handSeed?, layerCount?, blockCount?, entityCount?, total?, attributeCount?, byType?, byLayer?, topBlocks?, xrefs?, totals?, truncated?, indexPath?, cached?, bbox?; documents[]: path?, name, saved, readOnly?, active, sandbox?; bbox: min, max, size; topBlocks[]: name, count; xrefs[]: name, path, status; totals: entities, layers, activeLayers, blocks, insertedBlocks, inserts, xrefs
 
 ## `doctor`
 
@@ -239,49 +247,49 @@ Data keys: document, target, mode, sandbox?, policy?, saved, bytes?, next?
 
 ## `layers`
 
-`layers [--file FILE] [--expect FILE] [--limit N] [--digest]` (Ring 1A)
+`layers [--file FILE] [--expect FILE] [--headless] [--acad PATH] [--timeout N] [--limit N] [--digest]` (Ring 1A)
 
-Lists layers of the active drawing in live AutoCAD (name, handle, color, linetype, on, frozen, locked) (Ring 1A). Example: cad layers
+Lists layers (name, handle, color, linetype, on, frozen, locked) from live AutoCAD (Ring 1A) or headlessly from a `.dwg`/`.dxf` file via the `cad-index/v2` cache (`--headless`, or `--file FILE` without `--pid` when no live session owns the file; `--acad`, `--timeout` for `.dwg`). Example: cad layers --file workspace/scratch/panel.dwg
 
 Data keys: document; items[]: name, handle, color, linetype, on, frozen, locked; count (shown? with --limit/--digest)
 
 ## `blocks`
 
-`blocks [--file FILE] [--expect FILE] [--include-system] [--limit N] [--digest]` (Ring 1A)
+`blocks [--file FILE] [--expect FILE] [--include-system] [--headless] [--acad PATH] [--timeout N] [--limit N] [--digest]` (Ring 1A)
 
-Lists block definitions in the active drawing in live AutoCAD (Ring 1A). `--include-system` includes layout and anonymous blocks. Example: cad blocks
+Lists block definitions from live AutoCAD (Ring 1A) or headlessly from a `.dwg`/`.dxf` file via the `cad-index/v2` cache (`--headless`, or `--file FILE` without `--pid` when no live session owns the file; `--acad`, `--timeout` for `.dwg`). `--include-system` includes layout and anonymous blocks. Example: cad blocks --file workspace/scratch/panel.dwg
 
 Data keys: document; items[]: name, handle, entityCount, isLayout, isXref; count (shown? with --limit/--digest)
 
 ## `entities`
 
-`entities [--layout NAME] [--file FILE] [--expect FILE] [--layer L] [--type T] [--handle H] [--limit N] [--digest]` (Ring 1A)
+`entities [--layout NAME] [--file FILE] [--expect FILE] [--layer L] [--type T] [--block B] [--bbox X1,Y1,X2,Y2] [--text SUBSTRING] [--group-by F[,F]] [--handle H] [--limit N] [--digest] [--acad PATH] [--timeout N]` (Ring 1A)
 
-Lists ModelSpace entities of the active drawing in live AutoCAD with persistent hex Handle, type, layer, and coordinates (Ring 1A). Example: cad entities --layer CUT
+Lists or groups entities of a live AutoCAD drawing (Ring 1A) or a `.dxf`/`.dwg` file via the `cad-index/v2` cache (`--file FILE` without `--pid`, when one of `--layer`, `--type`, `--block`, `--layout`, `--bbox`, `--text`, `--group-by` is passed). Without those index filters (or without `--file` / with `--pid`): lists ModelSpace (or `--layout`) entities of the active or named open live drawing with persistent hex Handle, type, layer, and coordinates. With `--file FILE` and a filter or `--group-by`: filters by `--layer`, `--type`, `--block`, `--layout`, `--bbox X1,Y1,X2,Y2`, `--text SUBSTRING`, `--handle`, or aggregates with `--group-by F[,F]` (`layer`, `type`, `block`, `layout` -> `groups[]` and `total`) directly from `workspace/index/`, capped under 100 KB with `truncated` (`.dwg` cold index builds via headless accoreconsole.exe with `--acad`, `--timeout`). Example: cad entities --file workspace/scratch/panel.dwg --group-by layer,type
 
-Data keys: document; items[]: handle, type, layer, start?, end?, center?, position?, radius?, text?, block?; count (shown? with --limit/--digest)
+Data keys: document?, file?, groups?, total?, truncated?, indexPath?, cached?; items[]: handle, type, layer, layout?, start?, end?, center?, position?, radius?, text?, block?, bbox?; count (shown? with --limit/--digest); groups[]: layer?, type?, block?, layout?, count
 
 ## `attrs`
 
-`attrs [--layout NAME] [--file FILE] [--expect FILE] [--block NAME] [--tag TAG] [--handle H] [--limit N] [--digest]` (Ring 1A)
+`attrs [--layout NAME] [--file FILE] [--expect FILE] [--block NAME] [--tag TAG] [--handle H] [--headless] [--acad PATH] [--timeout N] [--limit N] [--digest]` (Ring 1A)
 
-Extracts block-reference attributes (insertHandle, attribHandle, block, layer, tag, value) from the active drawing in live AutoCAD (Ring 1A). Example: cad attrs --block TITLE_A3
+Extracts block-reference attributes (insertHandle, attribHandle, block, layer, tag, value) from live AutoCAD (Ring 1A) or headlessly from a `.dwg`/`.dxf` file via the `cad-index/v2` cache (`--headless`, or `--file FILE` without `--pid` when no live session owns the file; `--acad`, `--timeout` for `.dwg`). Example: cad attrs --file workspace/scratch/panel.dwg --block TITLE_A3
 
 Data keys: document; items[]: insertHandle, attribHandle, block, layer, tag, value; count (shown? with --limit/--digest)
 
 ## `xrefs`
 
-`xrefs [--file FILE] [--expect FILE] [--limit N] [--digest]` (Ring 1A)
+`xrefs [--file FILE] [--expect FILE] [--headless] [--acad PATH] [--timeout N] [--limit N] [--digest]` (Ring 1A)
 
-Lists external references (XREFs) attached to the active drawing and whether each resolved path exists on disk (Ring 1A). Example: cad xrefs
+Lists external references (XREFs) and whether each path exists on disk from live AutoCAD (Ring 1A) or headlessly from a `.dwg`/`.dxf` file via the `cad-index/v2` cache (`--headless`, or `--file FILE` without `--pid` when no live session owns the file; `--acad`, `--timeout` for `.dwg`). Example: cad xrefs --file workspace/scratch/panel.dwg
 
 Data keys: document; items[]: name, handle, path, exists; count (shown? with --limit/--digest)
 
 ## `layouts`
 
-`layouts [--file FILE] [--expect FILE] [--limit N] [--digest]` (Ring 1A)
+`layouts [--file FILE] [--expect FILE] [--headless] [--acad PATH] [--timeout N] [--limit N] [--digest]` (Ring 1A)
 
-Lists paper-space and model-space layouts (name, handle, tabOrder, active, plotter config, media) in the active drawing (Ring 1A). Example: cad layouts
+Lists paper-space and model-space layouts (name, handle, tabOrder, active, plotter config, media) from live AutoCAD (Ring 1A) or headlessly from a `.dwg`/`.dxf` file via the `cad-index/v2` cache (`--headless`, or `--file FILE` without `--pid` when no live session owns the file; `--acad`, `--timeout` for `.dwg`). Example: cad layouts --file workspace/scratch/panel.dwg
 
 Data keys: document; items[]: name, handle, tabOrder, active, configName, canonicalMediaName; count (shown? with --limit/--digest)
 
@@ -303,19 +311,19 @@ Data keys: free-form
 
 ## `set-attr`
 
-`set-attr [--handle ATTRIB_OR_INSERT_H] [--block NAME] [--tag TAG] --value VAL [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`set-attr [--handle ATTRIB_OR_INSERT_H] [--block NAME] [--tag TAG] --value VAL [--layout NAME] [--file FILE] [--expect FILE] [--headless] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1A)
 
-Updates live block attribute(s) by persistent hex `attribHandle` or `insertHandle` (+ `--tag`) or `--block` + `--tag` inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`; honors sandbox and active-changed guards. Example: cad set-attr --handle 1A3F --value REV-C --apply
+Updates block attribute(s) by persistent hex `attribHandle` or `insertHandle` (+ `--tag`) or `--block` + `--tag` in live AutoCAD (Ring 1A) or headlessly in `--file FILE` via Cad.Plugin (`--headless`, or `--file` without `--pid` when no live AutoCAD runs; optional `--out FILE`, `--acad`, `--timeout`). Dry-run previews unless `--apply`; honors sandbox and active-changed guards. Example: cad set-attr --file workspace/scratch/panel.dwg --handle 1A3F --value REV-C --apply
 
-Data keys: document, changed, changes, saved, sandbox?, policy?, next?; changes[]: insertHandle, attribHandle, block, tag, before, after
+Data keys: document, mode?, target?, written?, savedPath?, handles?, changed, changes, saved, sandbox?, policy?, next?; changes[]: insertHandle, attribHandle, block, tag, before, after
 
 ## `set-layer`
 
-`set-layer [--handle H] [--from-layer L] [--type T] --layer TARGET [--create-layer] [--color N] [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`set-layer [--handle H] [--from-layer L] [--type T] --layer TARGET [--create-layer] [--color N] [--layout NAME] [--file FILE] [--expect FILE] [--headless] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1A)
 
-Reassigns live entity layer(s) by persistent hex `Handle`, `--from-layer`, or `--type` inside an UndoMark (Ring 1A). `--create-layer` creates TARGET first; dry-run previews unless `--apply`. Example: cad set-layer --handle 1A20 --layer CUT --create-layer --apply
+Reassigns entity layer(s) by persistent hex `Handle`, `--from-layer`, `--type`, or `--layout` in live AutoCAD (Ring 1A) or headlessly in `--file FILE` via Cad.Plugin (`--headless`, or `--file` without `--pid` when no live AutoCAD runs; optional `--out FILE`, `--acad`, `--timeout`). `--create-layer` creates TARGET first; dry-run previews unless `--apply`. Example: cad set-layer --file workspace/scratch/panel.dwg --handle 1A20 --layer CUT --create-layer --apply
 
-Data keys: document, layer, layerCreated, changed, changes, saved, sandbox?, policy?, next?; changes[]: handle, type, before, after
+Data keys: document, mode?, target?, written?, savedPath?, handles?, layer, layerCreated, changed, changes, saved, sandbox?, policy?, next?; changes[]: handle, type, before, after
 
 ## `draw`
 
@@ -327,11 +335,11 @@ Data keys: document, kind?, saved?, handle?, mode, pid?, target?, written, sandb
 
 ## `insert-block`
 
-`insert-block --block NAME [--at P] [--scale S] [--rotation DEG] [--layer L] [--attrs K=V] [--layout NAME] [--file FILE] [--expect FILE] [--apply] [--confirm]` (Ring 1A)
+`insert-block --block NAME [--at P] [--scale S] [--rotation DEG] [--layer L] [--attrs K=V] [--layout NAME] [--file FILE] [--expect FILE] [--headless] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1A)
 
-Inserts a block reference in live ModelSpace (converting `--rotation` degrees to radians) and optionally populates `--attrs TAG=VAL,TAG2=VAL2` inside an UndoMark (Ring 1A). Dry-run previews unless `--apply`. Example: cad insert-block --block TITLE_A3 --at 0,0 --attrs REV=A --apply
+Inserts a block reference (from drawing BlockTable, `BlockLibrary`, or external `.dwg` path) at `--at` with `--scale`, `--rotation` (degrees), `--layer`, `--layout`, and `--attrs TAG=VAL,TAG2=VAL2` in live AutoCAD (Ring 1A) or headlessly in `--file FILE` via Cad.Plugin (`--headless`, or `--file` without `--pid` when no live AutoCAD runs; optional `--out FILE`, `--acad`, `--timeout`). Dry-run previews unless `--apply`. Example: cad insert-block --file workspace/scratch/panel.dwg --block TITLE_A3 --at 0,0 --attrs REV=A --apply
 
-Data keys: document, block, at, scale, rotationDeg, layer?, saved, sandbox?, policy?, inserted, handle?, attrsSet?, next?
+Data keys: document, mode?, target?, written?, savedPath?, block, at, scale, rotationDeg, layer?, layout?, saved, sandbox?, policy?, inserted, handle?, attrsSet?, next?
 
 ## `new-drawing`
 
@@ -503,17 +511,17 @@ Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?,
 
 ## `table`
 
-`table --at P --data-file FILE [--title T] [--row-height H] [--col-width W] [--height H] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+`table --at P --data-file FILE [--title T] [--row-height H] [--col-width W] [--height H] [--align middle-center|middle-left|middle-right|top-center|top-left|top-right|bottom-center|bottom-left|bottom-right] [--style NAME] [--layer L] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
 
-Adds a schedule/BOM TABLE at `--at` (top-left) from a JSON `--data-file` `{"title":..., "headers":[...], "rows":[[...]]}` (at most 5000 rows) with title, header, and data rows, row height, column width, and text height. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad table --at 0,0 --data-file scratch/bom.json --title BOM --apply
+Adds a schedule/BOM TABLE at `--at` (top-left) from a JSON `--data-file` `{"title":..., "headers":[...], "rows":[[...]], "colWidths"?:[...], "rowHeights"?:[...], "titleHeight"?:H, "align"?:...}` (at most 5000 rows). Defaults to `MiddleCenter` alignment, auto-fits column widths when `colWidths` and `--col-width` are omitted, and auto-expands row height for wrapped lines. `--layout NAME` targets a paper-space layout (default model space). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad table --at 0,0 --data-file scratch/bom.json --title BOM --apply
 
 Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
 
 ## `layout-manage`
 
-`layout-manage --action create|rename|delete|page-setup --name NAME [--new-name NAME] [--paper A0|A1|A2|A3|A4] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+`layout-manage --action create|rename|delete|page-setup --name NAME [--new-name NAME] [--paper A0|A1|A2|A3|A4] [--orientation landscape|portrait] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
 
-Creates (empty, with only the paper viewport), renames, or deletes a paper-space layout, or applies a page setup: DWG To PDF, ISO full-bleed A0-A4 landscape, millimetres, 1:1 layout plot (`--paper`, also accepted on create). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad layout-manage --action create --name A3-PLAN --paper A3 --apply
+Creates (empty, with only the paper viewport), renames, or deletes a paper-space layout, or applies a page setup: DWG To PDF, ISO full-bleed A0-A4 landscape (default) or portrait, millimetres, 1:1 layout plot (`--paper`, also accepted on create). Ring 1C: `--file FILE` edits headlessly in accoreconsole.exe (result saved to `--out FILE` or in place via a scratch copy); otherwise edits the active drawing of the live acad.exe (`--pid N` when several) over the per-PID Named Pipe, and `--save` also saves it. Dry-run by default (transaction aborted); `--apply` commits after workspace/policy.json and sandbox guards. Example: cad layout-manage --action create --name A1-PLAN --paper A1 --apply
 
 Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?, created?, erased?, wouldCreate?, wouldErase?, entityCountBefore?, entityCountAfter?, savedPath?, layer?, layerCreated?, layerHandle?, block?, blockEntityCount?, blockHandle?, changes?, view?, units?, template?, measurement?, area?, rows?, cols?, action?, layout?, layoutHandle?, newName?, paper?, scale?, frozenLayers?, on?, xref?, xrefPath?, layouts?, pdf?, pages?, bytes?, solids?, sections?, next?
 
@@ -535,7 +543,7 @@ Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?,
 
 ## `publish-pdf`
 
-`publish-pdf --out FILE [--layouts A,B] [--paper A0|A1|A2|A3|A4] [--file FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+`publish-pdf --out FILE [--layouts A,B] [--paper A0|A1|A2|A3|A4] [--orientation landscape|portrait] [--file FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
 
 Plots paper layouts (all non-empty layouts in tab order, skipping layouts that hold only the paper viewport, or `--layouts` in the given order even if empty) into ONE multi-page vector PDF with DWG To PDF through Cad.Plugin's publish engine (Ring 1C: `--file FILE` headless in accoreconsole.exe, else the live acad.exe, `--pid N` when several). Layouts without a DWG To PDF page setup (or all, with `--paper`) plot on ISO full-bleed paper (default A3). Dry-run lists the layouts; `--apply` writes `--out` (sandbox-guarded) and reports `data.pages` counted in the PDF. Example: cad publish-pdf --file scratch/plan.dwg --out scratch/plan.pdf --apply
 
@@ -607,15 +615,31 @@ Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, handles?,
 
 ## `query-bbox`
 
-`query-bbox [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--window X1,Y1,X2,Y2] [--crossing] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+`query-bbox [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--layout NAME] [--limit N] [--window X1,Y1,X2,Y2] [--crossing] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
 
 Lists model-space entities with `bbox` [minX,minY,minZ,maxX,maxY,maxZ], `size` and `center`, plus the overall `bbox`. `--window` keeps entities fully inside, `--crossing` any that touch it. Read-only; headless with `--file`, else the live drawing. Example: cad query-bbox --file scratch/m.dwg --type 3DSOLID
 
 Data keys: document?, mode, pid?, count, truncated, bbox, items
 
+## `query-geom`
+
+`query-geom [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--layout NAME] [--limit N] [--window X1,Y1,X2,Y2] [--crossing] [--out FILE] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+
+Extracts exact geometry vertices/curves (`points`, `bulges`, `closed`, `center`/`radius`/`startDeg`/`endDeg`, `at`/`text`/`plainText`/`rotationDeg`) of LINE, LWPOLYLINE, POLYLINE, ARC, CIRCLE, TEXT, MTEXT, INSERT entities (Ring 1C, read-only). `--out FILE` writes the full JSON payload directly to disk bypassing the 100 KB inline cap. Example: cad query-geom --file scratch/base.dwg --layer A-EIXO_RUA,A-RUA --type LINE,LWPOLYLINE,ARC --out workspace/streets.json
+
+Data keys: document?, mode, pid?, count, truncated, items?, outPath?, bytes?
+
+## `index-query`
+
+`index-query --file FILE [--layer L[,L]] [--type T[,T]] [--block B[,B]] [--layout NAME[,NAME]] [--handle H[,H]] [--bbox X1,Y1,X2,Y2] [--text SUB] [--text-regex REGEX] [--group-by layer|type|block|layout] [--limit N] [--acad PATH] [--timeout N]` (Ring 0)
+
+Queries a cached `cad-index/v2` drawing index offline in Ring 0 without starting AutoCAD (auto-indexes if cache is missing), returning matching entities with `plainText` (MTEXT escapes stripped) or `--group-by` counts. Example: cad index-query --file scratch/plan.dwg --layer TEXTOS --text-regex "LOTE\s+\d+" --limit 50
+
+Data keys: file, truncated, indexPath, cached, total?, groups?, entities?
+
 ## `measure`
 
-`measure [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--density KG_M3] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+`measure [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--layout NAME] [--limit N] [--density KG_M3] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
 
 Totals count, length, closed area and solid volume per layer in drawing units; `--density` adds `massKg` from INSUNITS. Read-only. Example: cad measure --file scratch/m.dwg --layer PIPE --density 7850
 
@@ -623,7 +647,7 @@ Data keys: document?, mode, pid?, units, items, total
 
 ## `bom`
 
-`bom [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--limit N] [--csv] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+`bom [--handle H[,H]] [--layer L[,L]] [--type T[,T]] [--layout NAME] [--limit N] [--csv] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
 
 Quantity takeoff: block inserts grouped by name, layer and attribute values, solids by layer with volume. `--csv` adds a `csv` string. XREF inserts are skipped. Read-only. Example: cad bom --file scratch/m.dwg --csv --pick csv
 
@@ -631,11 +655,11 @@ Data keys: document?, mode, pid?, count, truncated, items, csv?
 
 ## `clash-check`
 
-`clash-check [--layer L[,L]] [--layer-b L[,L]] [--min-volume V] [--limit N] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
+`clash-check [--layer L[,L]] [--layer-b L[,L]] [--min-volume V] [--limit N] [--ignore-touching] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
 
-Intersects 3D solids of model space, blocks and XREFs; each item has both sides (`handle`, `layer`, `source` insert chain), overlap `volume` and `bbox`. Touching faces are not a clash. `--layer` with `--layer-b` tests only that pair of sets. `clean` is false when any pair clashed or could not be computed. Read-only. Example: cad clash-check --file scratch/m.dwg --layer PIPE --layer-b BEAM
+Intersects 3D solids of model space, blocks and XREFs; each item has both sides (`handle`, `layer`, `source` insert chain), overlap `volume` and `bbox`. Touching faces are not a clash. `--layer` with `--layer-b` tests only that pair of sets. `--ignore-touching` skips joined pipes on the same layer whose axes share an endpoint (within 0.01 units) and counts them in `ignoredTouching`; crossing pipes, pipes on different layers, and pipe-vs-structure clashes still report. `clean` is false when any pair clashed or could not be computed. Read-only. Example: cad clash-check --file scratch/m.dwg --layer PIPE --layer-b BEAM
 
-Data keys: document?, mode, pid?, solids, pairsTested, count, truncated, clean, items, unchecked
+Data keys: document?, mode, pid?, solids, pairsTested, count, truncated, clean, items, unchecked, ignoredTouching
 
 ## `dwg-diff`
 
@@ -653,11 +677,27 @@ Same report as dwg-diff for two ASCII DXF files, offline (Ring 0), AutoCAD not n
 
 Data keys: file, with, tolerance, identical, addedCount, removedCount, changedCount, unchangedCount, added, removed, changed, truncated
 
+## `bom-diff`
+
+`bom-diff --before FILE --after FILE [--limit N] [--max N]` (Ring 0)
+
+Deterministic semantic BOM diff between two ASCII DXF drawings or BOM JSON files (`cad bom` envelope or `{ items: [...] }`) offline (Ring 0). Keyed by normalized tag, part number, or block+layer; outputs sorted `added`, `removed`, `changed` (qty, partNumber, description, attributes) and `summary` capped <= 9.5 KB inline. Read-only. Example: cad bom-diff --before scratch/rev1.dxf --after scratch/rev2.dxf
+
+Data keys: before, after, summary, added, removed, changed, truncated; summary: beforeCount, afterCount, added, removed, changed, unchanged, identical
+
+## `io-audit`
+
+`io-audit --manifest FILE --dxf FILE [--block NAME] [--tag-attr TAG] [--addr-attr TAG] [--dir-attr TAG] [--strict] [--limit N] [--max N]` (Ring 0)
+
+Cross-audits an `io-manifest/v1` PLC signal manifest (`--manifest`) against block attributes extracted offline from one or more ASCII DXF drawings (repeatable `--dxf`, or `dxf-attrs` JSON) (Ring 0). Emits deterministic findings sorted by `(code, tag)`: `MISSING_IN_CAD`, `MISSING_IN_PLC`, `ADDRESS_MISMATCH`, and `DIRECTION_MISMATCH`; `--strict` exits 1 when any finding exists. Default attributes match `TAG`/`SIGNAL`, `ADDR`/`ADDRESS`/`PLC_ADDR`/`IO_ADDR`, and `DIR`/`DIRECTION` (override with `--tag-attr`, `--addr-attr`, `--dir-attr`). Read-only. Example: cad io-audit --manifest scratch/io-manifest.json --dxf scratch/panel.dxf --strict
+
+Data keys: manifest, files, passed, strict, summary, findings, truncated; summary: manifestSignals, cadSignals, matched, missingInCad, missingInPlc, addressMismatch, directionMismatch, totalFindings; findings[]: code, severity, tag, message, expected?, actual?, block?, insertHandle?, layer?, file?, sheet?, terminal?
+
 ## `library`
 
 `library [--name NAME] [--set k=v[,k=v]]` (Ring 0)
 
-Parametric 2D blocks in millimetres (Ring 0): ABNT sheets sheet-a0..a4, door, window, i-section (your h,b,tw,tf), north. Without --name lists them with their parameters; with --name returns `block`, ready for the `blocks[]` of a scene (insert it by full or base name with an item of kind insert). Example: cad library --name i-section --set h=200,b=100,tw=6,tf=8
+Parametric 2D blocks in millimetres (Ring 0): ABNT sheets sheet-a0..a4 (attributed with PROJETO, TITULO, CLIENTE, PRANCHA, FOLHA, ESCALA, DATA, RESP), door, window, i-section (your h,b,tw,tf), north. Without --name lists them with their parameters; with --name returns `block`, ready for the `blocks[]` of a scene (insert it by full or base name with an item of kind insert). Example: cad library --name i-section --set h=200,b=100,tw=6,tf=8
 
 Data keys: items?, block?
 
@@ -665,23 +705,23 @@ Data keys: items?, block?
 
 `scene-build --spec FILE --out FILE [--apply] [--confirm]` (Ring 0)
 
-Expands a `cad-building/v1` JSON (millimetres) into a `cad-scene/v1` for scene-apply (Ring 0, AutoCAD not needed): 3D solids at the origin, one dimensioned plan per level to the right, and optional compiled paper-space `layouts[]` from `sheets[]`. Root: `{schema,scene?,levels[{id,elevation,height}],grid?{x[],y[]},walls[{id,level?,from,to,thickness,doors?[{id,offset,width,height}],windows?[{id,offset,width,height,sill}]}],columns[{id,level?,at,size[w,d]}],beams[{id,level?,from,to,width,depth}],slabs[{id,level?,points,thickness,holes?[[x,y,...]]}],stairs[{id,level?,from,width,angle?,risers?}],rooms[{id,level?,name,points,use?}],pipes[{id,level?,from[x,y,z],to,diameter}],trays[{id,level?,from,to,width,height,elevation?}],pads[{id,level?,at,size,height}],roofs[{id,level?,at,size[length,width],rise}],sheets?[{id,size?:A0..A4,scale?,title?{title?,project?,author?,date?},views[{kind:plan,level}|{kind:section,axis:x|y,at,look?:+|-,label?}|{kind:elevation,side:N|S|E|W}|{kind:roof}|{kind:schedule,tables?:[areas,doors,windows]}]}]}`. Solids are cut so they do not overlap (column, beam, stair, slab, pad, walls); `slabs[].holes` subtract openings through a slab; a stair opens the slab it climbs into; `stairs[].risers` (integer >= 2) overrides the computed riser count; `rooms[].use` is living|bedroom|bath|kitchen|service|garage|circulation|other (default other); opening `offset` runs from the wall's `from` end; pipe `z` is relative to the level elevation; `pads` are equipment pads standing on the level (not footings); a flat roof is a slab on a top level, `roofs` are gables on top of their level, ridge along x; pipes and trays are never cut, so run clash-check; each sheet compiles scaled 2D plan, section, elevation, roof, or unscaled schedule views into an ABNT NBR 10068 frame and title block (default A3, 1:50; schedule-only sheets write `S/E`), and every plan view marks all section planes of the spec. Returns `rooms` (areas), `stairs` (geometry and `headroomMm`), `openings` (world centre-line coordinates and faced rooms), `schedules` (`areas`, `doors`, `windows`), `warnings` (solids inside a stair's 2100 mm headroom volume), and `sheets` (`id`, `size`, `scale`, `counts` with `dims`, `roomTags`, `doors`, `garageDoors`, `windows`, `stairs`, `levelMarks`, `sectionWalls`, `elevationOpenings`, `roofs`, `scheduleRows`). Dry run unless `--apply`. Example: cad scene-build --spec scratch/house.json --out scratch/house-scene.json --apply
+Expands a `cad-building/v1` JSON (millimetres) into a `cad-scene/v1` for scene-apply (Ring 0): 3D solids, level plans, and optional `sheets[]` (usable frames mm: A0 1146x763, A1 798x516, A2 554x348, A3 380x225, A4 170x225). Solids sit at the origin, one dimensioned plan per level to the right, and compiled paper-space `layouts[]` from `sheets[]` (AutoCAD not needed). Root: `{schema,scene?,include?[],levels[{id,elevation,height?,copyOf?}],grid?{x[],y[]},walls[{id,level?,from,to,thickness,doors?[{id,offset,width,height}],windows?[{id,offset,width,height,sill}]}],columns[{id,level?,at,size[w,d]}],beams[{id,level?,from,to,width,depth}],slabs[{id,level?,points,thickness,holes?[[x,y,...]]}],stairs[{id,level?,from,width,angle?,risers?}],rooms[{id,level?,name,points,use?}],pipes[{id,level?,from[x,y,z],to,diameter,shaft?}],trays[{id,level?,from,to,width,height,elevation?}],pads[{id,level?,at,size,height}],roofs[{id,level?,at,size[length,width],rise}],sheets?[{id,size?:A0..A4,scale?,title?{title?,project?,author?,date?},views[{kind:plan,level}|{kind:section,axis:x|y,at,look?:+|-,label?}|{kind:elevation,side:N|S|E|W}|{kind:roof}|{kind:schedule,tables?:[areas,doors,windows]}]}]}`. `include[]` loads relative spec files recursively (resolved against the including file only) and merges arrays in listed order (including file first; scalar keys `scene` and `grid` belong to the root file only; duplicate ids within a kind fail naming both files; findings from included specs carry `file`). `levels[].copyOf` duplicates every element of a source level onto a new `elevation` (inheriting `height` when omitted), suffixing element and opening ids with `-<levelId>` and shifting absolute z by the elevation difference (unknown copyOf, copy of a copy, or id collisions are refused). Solids are cut so they do not overlap (column, beam, stair, slab, pad, walls); `slabs[].holes` subtract openings through a slab; a stair opens the slab it climbs into; `stairs[].risers` (integer >= 2) overrides the computed riser count; `rooms[].use` is living|bedroom|bath|kitchen|service|garage|circulation|other (default other); opening `offset` runs from the wall's `from` end; pipe `z` is relative to the level elevation; `pads` are equipment pads standing on the level (not footings); a flat roof is a slab on a top level, `roofs` are gables on top of their level, ridge along x; pipes and trays are never cut, so run clash-check; `pipes[].shaft: true` on a vertical pipe cuts a cleared square opening through every slab it crosses (non-slab solids are never cut); each sheet compiles scaled 2D plan, section, elevation, roof, or unscaled schedule views into an ABNT NBR 10068 frame and title block (default A3, 1:50; schedule-only sheets write `S/E`), and every plan view marks all section planes of the spec. Returns `rooms` (areas), `stairs` (geometry and `headroomMm`), `openings` (world centre-line coordinates and faced rooms), `schedules` (`areas`, `doors`, `windows`), `warnings` (strings for solids inside a stair's 2100 mm headroom volume; parallel `warningFiles` is added only when a warning comes from an included spec), and `sheets` (`id`, `size`, `scale`, `counts` with `dims`, `roomTags`, `doors`, `garageDoors`, `windows`, `stairs`, `levelMarks`, `sectionWalls`, `elevationOpenings`, `roofs`, `scheduleRows`). When the serialized report exceeds 7.5 KB, long report arrays shrink until the envelope fits under 8.5 KB, adding `truncated: true` and `totals`; smaller reports keep uncapped output. Skeleton: {"schema":"cad-building/v1","levels":[{"id":"L1","elevation":0,"height":2800}],"slabs":[{"id":"S1","level":"L1","points":[0,0,4000,0,4000,3000,0,3000],"thickness":150,"holes":[[3000,2000,3500,2000,3500,2500,3000,2500]]}],"walls":[{"id":"W1","level":"L1","from":[0,0],"to":[4000,0],"thickness":200,"doors":[{"id":"D1","offset":400,"width":900,"height":2100}],"windows":[{"id":"WIN1","offset":1800,"width":1800,"height":1200,"sill":900}]}],"rooms":[{"id":"R1","level":"L1","name":"Living","use":"living","points":[0,0,4000,0,4000,3000,0,3000]}]}. Dry run unless `--apply`. Example: cad scene-build --spec scratch/house.json --out scratch/house-scene.json --apply
 
-Data keys: spec, target, written, scene, levels, solids, items, rooms, stairs, openings, schedules, warnings, sheets, sandbox?, policy?, next?; schedules: areas, doors, windows; sheets[]: id, size, scale, counts; sheets[].counts: dims, roomTags, doors, garageDoors, windows, stairs, levelMarks, sectionWalls, elevationOpenings, roofs, scheduleRows
+Data keys: spec, target, written, scene, levels, solids, items, rooms, stairs, openings, schedules, warnings, warningFiles?, sheets, truncated?, totals?, sandbox?, policy?, next?; schedules: areas, doors, windows; totals: rooms, stairs, openings, areas, doors, windows, warnings, sheets; sheets[]: id, size, scale, counts; sheets[].counts: dims, roomTags, doors, garageDoors, windows, stairs, levelMarks, sectionWalls, elevationOpenings, roofs, scheduleRows
 
 ## `rules-check`
 
-`rules-check --spec FILE --pack FILE` (Ring 0)
+`rules-check [--spec FILE] [--file FILE] [--pack FILE] [--sheet-check] [--layout NAME] [--acad PATH] [--timeout N]` (Ring 0)
 
-Evaluates a `cad-rules/v1` data rule pack (`--pack`) against a `cad-building/v1` building spec (`--spec`) offline (Ring 0, read-only), returning `count`, `failCount`, and `items[]` (`rule`, `target`, `value`, `limit`, `pass`) with `ok: true` even when rules fail. Targets and metrics: `stair` (`riserMm`, `treadMm`, `blondelMm`, `widthMm`, `headroomMm`), `room` (`areaM2`, `windowRatio`, `ceilingMm`), `door` (`widthMm`); optional filters: `use`, `exceptUse`, `ids`, `exterior`. `docs/rules-example.json` is an example only: the CLI checks rules, it never certifies compliance. Example: cad rules-check --spec workspace/scratch/building.json --pack docs/rules-example.json
+Evaluates a `cad-rules/v1` data rule pack (`--pack`) against either a `cad-building/v1` building spec (`--spec`, supporting `include[]` and `levels[].copyOf`) or a `.dxf`/`.dwg` drawing index (`--file`, pass exactly one of `--spec` or `--file`) offline (Ring 0; `.dwg` cold index builds via headless accoreconsole.exe with `--acad`/`--timeout`), read-only, returning `count`, `failCount`, `truncated?`, and `items[]` (`rule`, `target`, `value`, `limit`, `pass`, `file?` for included specs, plus capped `handles` and `handlesTotal` for failing entity findings) with `ok: true` even when rules fail. Building targets (`--spec`): `stair` (`riserMm`, `treadMm`, `blondelMm`, `widthMm`, `headroomMm`), `room` (`areaM2`, `windowRatio`, `ceilingMm`), `door` (`widthMm`); optional filters `use`, `exceptUse`, `ids`, `exterior`. Drawing targets (`--file`, via `cad-index/v2`): `entity` (`degenerate`, `duplicate`, `on-layer`, `outlier`), `layer` (`empty`, excluding `0`/`Defpoints`), `block` (`unused` excluding system blocks, `unresolved-xref`); optional `layers`, `exceptLayers`, `types`, `max`, `tolerance`, `factor`, `minDistance`, `maxHandles`; emits one item per passing rule and one failing item per `(rule, offending group)` capped under 100 KB. `docs/rules-example.json` and `docs/rules-drawing-example.json` are example only: the CLI checks rules, it never certifies compliance. Skeleton: {"schema":"cad-rules/v1","rules":[{"id":"room-area","target":"room","metric":"areaM2","use":["living"],"min":10},{"id":"room-window","target":"room","metric":"windowRatio","use":["living"],"min":0.125},{"id":"room-ceiling","target":"room","metric":"ceilingMm","min":2600},{"id":"door-width","target":"door","metric":"widthMm","exterior":true,"min":800}]}. Example: cad rules-check --file workspace/scratch/panel.dxf --pack docs/rules-drawing-example.json
 
-Data keys: spec, pack, count, failCount, items; items[]: rule, target, value, limit, pass
+Data keys: spec?, file?, pack, count, failCount, truncated?, indexPath?, cached?, items; items[]: rule, target, value, limit, pass, file?, handles?, handlesTotal?
 
 ## `scene-apply`
 
-`scene-apply --spec FILE [--limit N] [--layout NAME] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+`scene-apply --spec FILE [--limit N] [--layout NAME] [--prune-layouts] [--file FILE] [--out FILE] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
 
-Compiles a `cad-scene/v1` or `cad-building/v1` JSON (expanded in Ring 0) into model space and any paper `layouts[]` in ONE transaction. Items carry a stable `id` unique across model and all layouts: a rerun leaves equal items alone, replaces changed, moved or hand-edited ones, and removes ids no longer listed across model and paper layouts (same `scene` name only; untagged entities are never touched). Root: `{schema,scene?,layers?[{name,color}],blocks?[{name,base?,entities}],entities?[],layouts?[{name,size?:A0..A4,entities[]}]}`. Missing layouts are created with a DWG To PDF page setup (default A3), and unnamed empty default `Layout1`/`Layout2` are removed when `layouts[]` is present. Item kinds: line(from,to) circle(center,radius) arc(center,radius,startDeg,endDeg) lwpolyline(points,closed,elevation) rect(from,width,height) text(at,text,height) point(at) insert(block,at,rotation,scale) box/wedge(at,size) cylinder(at,radius,height) cone(at,radius,height,topRadius) sphere(at,radius) torus(at,radius,tube) prism(points,height,elevation) pipe(from,to,radius) gable(at,size=length,width,rise) mtext(at=middle-center,text,height,width) dim(from,to,at,height,factor) hatch(points,pattern,scale), each with optional `layer`; solids take CSG lists `union`/`subtract`/`intersect`; unknown keys are refused. `insert.block` may name a declared library block by base name when unambiguous. Dry run reports the same counts without creating layouts. `--layout` compiles a single-space spec into that paper layout instead (refused with `option-conflict` when the spec defines `layouts[]`). Relative `--spec` and `--file` paths not found in the current directory fall back to `workspace/`. Example: cad scene-apply --file scratch/m.dwg --spec scratch/scene.json --apply
+Compiles a `cad-scene/v1` or `cad-building/v1` JSON (expanded in Ring 0) into model space and any paper `layouts[]` in ONE transaction. Items carry a stable `id` unique across model and all layouts: a rerun leaves equal items alone, replaces changed, moved or hand-edited ones, and removes ids no longer listed across model and paper layouts (same `scene` name only; untagged entities are never touched). Root: `{schema,scene?,layers?[{name,color}],blocks?[{name,base?,entities}],entities?[],layouts?[{name,size?:A0..A4,entities[]}]}`. Missing layouts are created with a DWG To PDF page setup (default A3), and unnamed empty default `Layout1`/`Layout2` are removed when `layouts[]` is present; `--prune-layouts` also removes non-empty `Layout1`/`Layout2` the spec does not name (inherited from a template DWG). Item kinds: line(from,to) circle(center,radius) arc(center,radius,startDeg,endDeg) lwpolyline(points,closed,elevation) rect(from,width,height) text(at,text,height) point(at) insert(block,at,rotation,scale,attrs?) table(at,rows,headers?,title?,colWidths?,rowHeights?,titleHeight?,rowHeight?,colWidth?,textHeight?,align?) box/wedge(at,size) cylinder(at,radius,height) cone(at,radius,height,topRadius) sphere(at,radius) torus(at,radius,tube) prism(points,height,elevation) pipe(from,to,radius) gable(at,size=length,width,rise) mtext(at=middle-center,text,height,width) dim(from,to,at,height,factor) hatch(points,pattern,scale), each with optional `layer`; blocks[].entities[] also accept `attdef(tag,at,height,default?,prompt?,align?)`; solids take CSG lists `union`/`subtract`/`intersect`; unknown keys are refused. `insert.block` may name a declared library block by base name when unambiguous. Dry run reports the same counts without creating layouts. `--layout` compiles a single-space spec into that paper layout instead (refused with `option-conflict` when the spec defines `layouts[]`). With `--file FILE --apply`, a missing FILE inside the sandbox is created first (as `new-drawing`, using spec units or mm); dry-run and outside-sandbox paths create nothing. Relative `--spec` and `--file` paths not found in the current directory fall back to `workspace/`. Example: cad scene-apply --file scratch/m.dwg --spec scratch/scene.json --apply
 
 Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, scene, addedCount, updatedCount, removedCount, unchangedCount, added, updated, removed, duplicates, layouts?, layoutsCreated?, applyMs, savedPath?, next?
 
@@ -695,11 +735,11 @@ Data keys: document?, mode, pid?, target?, written, sandbox?, policy?, scene, co
 
 ## `preview`
 
-`preview --out FILE [--file FILE] [--layout NAME] [--view top|front|right|iso-sw|iso-ne] [--window X1,Y1,X2,Y2] [--size N] [--grid] [--hidden] [--mono] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
+`preview --out FILE [--file FILE] [--layout NAME] [--view top|front|right|iso-sw|iso-ne] [--window X1,Y1,X2,Y2] [--size N] [--bg light|dark] [--freeze-layers L1,L2] [--grid] [--hidden] [--mono] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1C)
 
-Plots model space (or one paper `--layout`) to a PNG to look at the drawing (Ring 1C, headless with `--file`, else live). `--size` is the long side in pixels (400..4000, default 1600). `--window` is in view-plane units (world XY for `--view top`); without it the entity extents are used. `--grid` adds coordinate rulers. `--hidden` removes hidden lines, so 3D solids read as solids. `--mono` plots every color black (pale colors vanish on white). `worldBounds` is the window the picture covers, `widthPx`/`heightPx` the final image. Example: cad preview --file scratch/plan.dwg --out scratch/plan.png --grid --apply
+Plots model space (or one paper `--layout` using its real configured paper sheet bounds and reporting `paperBounds`/`clipped`) to a PNG to look at the drawing (Ring 1C, headless with `--file`, else live). `--size` is the long side in pixels (400..4000, default 1600); `--bg dark` renders on AutoCAD dark `#212830` canvas so yellow/cyan layers stay legible; `--freeze-layers` temporarily freezes layers for the preview without modifying the DWG. `--window` is in view-plane units (world XY for `--view top`); without it the paper sheet (for paper layouts) or entity extents (for Model) are used. `--grid` adds coordinate rulers. `--hidden` removes hidden lines, so 3D solids read as solids. `--mono` plots every color black (pale colors vanish on white). `worldBounds` is the window the picture covers, `widthPx`/`heightPx` the final image. Example: cad preview --file scratch/plan.dwg --out scratch/plan.png --bg dark --grid --apply
 
-Data keys: document?, mode, pid?, target, grid, path, view, layout, worldBounds, widthPx, heightPx, bytes?, written, sandbox?, policy?, next?
+Data keys: document?, mode, pid?, target, grid, path, view, layout, worldBounds, paperBounds?, clipped?, widthPx, heightPx, bytes?, written, sandbox?, policy?, next?
 
 ## `spec-check`
 
@@ -727,11 +767,11 @@ Data keys: spec, param, before?, after?, applied, params, sandbox?, policy?, nex
 
 ## `build`
 
-`build --spec FILE [--out DIR] [--dwg] [--pdf] [--plan] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1B)
+`build --spec FILE [--out DIR] [--dwg] [--pdf] [--clash] [--pack FILE] [--plan] [--acad PATH] [--timeout N] [--apply] [--confirm]` (Ring 1B)
 
-Builds a declarative CAD spec (`abnt-title-block`, `laser-plate`, `plc-terminal-strip`, `custom`) into an audited AC1027 DXF offline (Ring 0) and optionally native DWG (`--dwg`) and vector PDF (`--pdf`) via accoreconsole.exe (Ring 1B). Dry-run (`--plan`) previews counts, audit score, and planned outputs unless `--apply`. Example: cad build --spec workspace/scratch/strip.spec.json --dwg --pdf --apply
+Builds a `cad-building/v1` building packet in one command (scene-build, DWG, scene-apply, `_AUDIT`, sheets, PDF) or a declarative 2D spec. Declarative 2D specs (`abnt-title-block`, `laser-plate`, `plc-terminal-strip`, `custom`) build into an audited AC1027 DXF offline (Ring 0) and optionally native DWG (`--dwg`) and vector PDF (`--pdf`) via accoreconsole.exe (Ring 1B). A `cad-building/v1` packet runs: scene-build, new DWG (mm), scene-apply (model + sheet layouts), `_AUDIT`, optional clash-check (`--clash`, with `--ignore-touching`), optional rules-check (`--pack FILE`), and multi-page PDF (`--pdf`) in one accoreconsole.exe session. `--clash` and `--pack` are valid only for `cad-building/v1` specs. Dry-run (`--plan`) previews counts, schedules, sheets, warnings, rules, and planned outputs unless `--apply`. Building specs support `include[]` and `levels[].copyOf`; warnings stay strings (with parallel `warningFiles` when any warning comes from an included spec), and reports over 7.5 KB shrink long arrays (including `rules.items`) with `truncated: true` and `totals` to keep inline envelopes under 8.5 KB. Inside `workspace/`, `--apply` overwrites build outputs without `--confirm`; outside `workspace/` requires `--confirm` and `readOnly` paths are always refused. Example: cad build --spec workspace/scratch/house-packet.json --dwg --pdf --clash --apply
 
-Data keys: spec, name, recipe, dxf, dxfBytes?, dwg?, dwgBytes?, pdf?, pdfBytes?, entityCount, layerCount, auditErrors, plannedOutputs, bbox?, sandbox?, policy?, written, next?
+Data keys: spec, name, schema?, recipe?, dxf?, dxfBytes?, scene?, sceneBytes?, dwg?, dwgBytes?, pdf?, pdfBytes?, pages?, levels?, solids?, entityCount, modelEntityCount?, layoutEntityCount?, layerCount, audit?, auditErrors?, schedules?, sheets?, warnings?, warningFiles?, rules?, clash?, truncated?, totals?, plannedOutputs, bbox?, sandbox?, policy?, written, next?; audit: errorsFound, errorsFixed, clean; schedules: areas, doors, windows; totals: areas, doors, windows, warnings, sheets, rules?; sheets[]: id, size, scale, counts; rules: pack, count, failCount, items; clash: solids, pairsTested, count, truncated, clean, items, unchecked, ignoredTouching
 
 Global options: `--apply` `--confirm` `--out-file FILE (answers stay inline up to 100000 bytes; relative paths resolve under workspace/)` `--pretty` `--pick` `--help` `--save` `--pid`.
 
