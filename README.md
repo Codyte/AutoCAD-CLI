@@ -78,6 +78,16 @@ It verifies the package SHA-256 hash, installs under `%USERPROFILE%\.agents\skil
 - **14-day free trial:** Request a free 14-day evaluation license with your email at **[startautomation.com.br/en/autocad-cli/](https://startautomation.com.br/en/autocad-cli/)**. Trials confirm their start date once using a minimal 4-field payload (`v`, `machineId`, `serial`, `nonce`) and run offline for the rest of the 14-day window.
 - **Perpetual license — R$ 850 (launch batch):** One-time payment per machine, **never expires**, activated online once, then **100% offline**.
 
+## Technical Documentation
+
+- **[Verb Catalog](docs/VERBS.md)** — Full reference for all 91 CLI verbs, flags, and rings.
+- **[Agent Operating Manual](docs/AGENTS.md)** — Shim rules, output contract, execution rings, and safety invariants.
+- **[Agent Skill Guide](docs/SKILL.md)** — Entry-point workflow for AI agents driving `cad`.
+- **[Installation Guide](docs/INSTALL.md)** — Detailed setup, PATH configuration, and troubleshooting.
+- **[Declarative Spec Design](docs/SPEC-DESIGN.md)** — JSON schema, unit-aware expressions, and built-in recipes (`abnt-title-block`, `laser-plate`, `plc-terminal-strip`).
+- **[Commercial EULA](docs/EULA.md)** — Full end-user license agreement.
+- **[Changelog](CHANGELOG.md)** — Release history and version notes.
+
 ## Security & Legal
 
 - **Security policy & vulnerability reporting:** [SECURITY.md](SECURITY.md)

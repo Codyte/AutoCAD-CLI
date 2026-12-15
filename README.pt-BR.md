@@ -44,6 +44,16 @@ Veja o resumo completo em **[docs/VERBS.md](docs/VERBS.md)** ou a referência we
 - **Teste grátis de 14 dias:** peça com seu e-mail em **[startautomation.com.br/autocad-cli/](https://startautomation.com.br/autocad-cli/)** (sem cartão e sem cobrança automática).
 - **Licença perpétua — R$ 850 (lote de lançamento):** pagamento único por máquina, **nunca expira** ativada uma única vez pela internet e depois **100% offline**.
 
+## Documentação Técnica
+
+- **[Catálogo de Verbos](docs/VERBS.md)** — Referência completa dos 91 verbos CLI, opções e anéis de execução.
+- **[Manual Operacional para Agentes](docs/AGENTS.md)** — Regras do shim, contrato de saída JSON, anéis e invariantes de segurança.
+- **[Guia de Skill para Agentes](docs/SKILL.md)** — Fluxo de entrada para agentes de IA operando o `cad`.
+- **[Guia de Instalação](docs/INSTALL.md)** — Instalação detalhada, configuração de PATH e solução de problemas.
+- **[Especificação Declarativa](docs/SPEC-DESIGN.md)** — Esquema JSON, expressões com unidades e receitas embutidas (`abnt-title-block`, `laser-plate`, `plc-terminal-strip`).
+- **[EULA Comercial](docs/EULA.md)** — Contrato completo de licença de uso.
+- **[Changelog](CHANGELOG.md)** — Histórico de versões e novidades.
+
 ## Segurança e jurídico
 
 - **Política de segurança:** [SECURITY.md](SECURITY.md)
