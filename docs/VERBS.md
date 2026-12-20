@@ -2,7 +2,7 @@
 
 # Verbs
 
-96 verbs across Ring 0 (offline), Ring 1A (live ROT COM), Ring 1B (headless `accoreconsole.exe`), and Ring 1C (in-process `Cad.Plugin`).
+98 verbs across Ring 0 (offline), Ring 1A (live ROT COM), Ring 1B (headless `accoreconsole.exe`), and Ring 1C (in-process `Cad.Plugin`).
 
 
 ## `version`
@@ -37,6 +37,14 @@ Live AutoCAD sessions visible in the Windows Running Object Table (moniker, pid,
 
 Data keys: ring1Busy, acadProcesses, hint?; items[]: moniker, pid, progId?; count (shown? with --limit/--digest); acadProcesses[]: pid, title, path?
 
+## `daemon`
+
+`daemon [--action status|start|stop] [--idle-sec N]` (Ring 0)
+
+Inspects, starts, or stops the persistent cad.exe named-pipe daemon (Ring 0); also accepts a bare positional action (`cad daemon status|start|stop`). `--idle-sec N` sets the idle auto-shutdown timeout in seconds (default 180). Example: cad daemon status
+
+Data keys: action, running, pipe, started?, stopped?, alreadyRunning?, alreadyStopped?, pid?, uptimeMs?, idleRemainingMs?, requestsServed?, warm?
+
 ## `plugin-status`
 
 `plugin-status` (Ring 0)
@@ -61,13 +69,21 @@ Reads a repository knowledge-base document (such as docs/COM-QUIRKS.md) safely i
 
 Data keys: path?, text?, bytes?, truncated?, count?, items?
 
+## `changelog`
+
+`changelog [--since X.Y.Z] [--search QUERY] [--verb NAME] [--max N] [--full]` (Ring 0)
+
+Searches CHANGELOG.md offline (Ring 0) and returns matching release entries newest first (`{version, date, section, text}`) within a `<= 9.5 KB` inline budget. `--since X.Y.Z` keeps releases after `X.Y.Z`; `--verb NAME` keeps entries citing `` `NAME` `` or `` `cad NAME` ``; `--search QUERY` requires every whitespace-separated term; `--max N` caps returned items (default 20); `--full` lifts the 400-char per-entry clip. Check before working around or reporting friction: a later release may already fix it. Example: cad changelog --since 0.12.0 --verb scene-apply
+
+Data keys: current, count, shown, truncated, items
+
 ## `feedback`
 
 `feedback [--draft] [--out FILE] [--max N] [--file PATH] [--apply]` (Ring 0)
 
 Drafts (`--draft`), previews (dry-run), or posts (`--apply`) a redacted Markdown friction report to the vendor (Ring 0). `--draft` triages unsent telemetry into `workspace/feedback.md`; otherwise copy `references/feedback-template.md` to `workspace/feedback.md`, replace all `{{...}}` placeholders, then run with `--apply` when the user asks to send (no second confirmation; requires `cad.lic`). Example: cad feedback --file workspace/feedback.md
 
-Data keys: file?, url?, applied?, bytes, frictions, sha256?, redacted?, text?, warning?, next?, id?, prunedTelemetryFiles?, drafted?, outFile?, cursorSince?, scanned?, filteredNoise?
+Data keys: file?, url?, applied?, bytes, frictions, sha256?, redacted?, text?, warning?, next?, id?, prunedTelemetryFiles?, possiblyFixed?, possiblyFixedNote?, drafted?, outFile?, cursorSince?, scanned?, filteredNoise?
 
 ## `dxf-info`
 
@@ -657,9 +673,9 @@ Data keys: document?, mode, pid?, count, truncated, items, csv?
 
 `clash-check [--layer L[,L]] [--layer-b L[,L]] [--min-volume V] [--limit N] [--ignore-touching] [--file FILE] [--acad PATH] [--timeout N]` (Ring 1C)
 
-Intersects 3D solids of model space, blocks and XREFs; each item has both sides (`handle`, `layer`, `source` insert chain), overlap `volume` and `bbox`. Touching faces are not a clash. `--layer` with `--layer-b` tests only that pair of sets. `--ignore-touching` skips joined pipes on the same layer whose axes share an endpoint (within 0.01 units) and counts them in `ignoredTouching`; crossing pipes, pipes on different layers, and pipe-vs-structure clashes still report. `clean` is false when any pair clashed or could not be computed. Read-only. Example: cad clash-check --file scratch/m.dwg --layer PIPE --layer-b BEAM
+Intersects 3D solids of model space, blocks and XREFs; each item has both sides (`handle`, `layer`, `source` insert chain), overlap `volume` and `bbox`. Touching faces are not a clash. `--layer` with `--layer-b` tests only that pair of sets. `--ignore-touching` skips joined pipes on the same layer whose axes share an endpoint (within 0.01 units) and counts them in `ignoredTouching`; crossing pipes, pipes on different layers, and pipe-vs-structure clashes still report. Intentional overlaps listed in `workspace/policy.json` (`acceptedClashes` by `handles`, `layers`, optional `maxVolume` and `reason`) are moved from `items` into `accepted` (`acceptedCount`) so `clean` stays true when no unaccepted clashes or `unchecked` pairs remain. `clean` is false when any unaccepted pair clashed or could not be computed. Read-only. Example: cad clash-check --file scratch/m.dwg --layer PIPE --layer-b BEAM
 
-Data keys: document?, mode, pid?, solids, pairsTested, count, truncated, clean, items, unchecked, ignoredTouching
+Data keys: document?, mode, pid?, solids, pairsTested, count, truncated, clean, items, unchecked, ignoredTouching, acceptedCount, accepted
 
 ## `dwg-diff`
 

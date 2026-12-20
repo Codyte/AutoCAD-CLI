@@ -1,27 +1,28 @@
 <!-- ====================== BEGIN NAV INDEX ====================== -->
 <!-- NAV INDEX — auto-generated symbol map (refresh via the navindex skill: https://github.com/Codyte/navindex) -->
-<!--   L27     251B  Changelog -->
-<!--   L33      17B  [Unreleased] -->
-<!--   L35     175B  [0.14.0] - 2026-12-11 -->
-<!--   L41     407B  [0.13.2] - 2026-12-08 -->
-<!--   L48     429B  [0.13.1] - 2026-12-07 -->
-<!--   L54     437B  [0.13.0] - 2026-12-06 -->
-<!--   L66     419B  [0.12.1] - 2026-12-05 -->
-<!--   L74     383B  [0.12.0] - 2026-12-05 -->
-<!--   L84     230B  [0.11.1] - 2026-12-04 -->
-<!--   L89     2.0K  [0.11.0] - 2026-12-03 -->
-<!--   L104    2.4K  [0.10.0] - 2026-12-02 -->
-<!--   L122    245B  [0.9.0] - 2026-12-02 -->
-<!--   L127    315B  [0.8.2] - 2026-12-02 -->
-<!--   L133    238B  [0.8.1] - 2026-12-01 -->
-<!--   L138    1.7K  [0.8.0] - 2026-12-01 -->
-<!--   L155    1.5K  [0.7.0] - 2026-11-30 -->
-<!--   L169   1009B  [0.6.0] - 2026-11-28 -->
-<!--   L185    698B  [0.5.0] - 2026-11-28 -->
-<!--   L197    1.6K  [0.4.0] - 2026-11-28 -->
-<!--   L224    2.0K  [0.3.0] - 2026-11-28 -->
-<!--   L253    1.1K  [0.2.0] - 2026-11-28 -->
-<!--   L265    2.0K  [0.1.0] - 2026-11-28 -->
+<!--   L28     251B  Changelog -->
+<!--   L34      17B  [Unreleased] -->
+<!--   L36     1.2K  [0.15.0] - 2026-12-20 -->
+<!--   L51     175B  [0.14.0] - 2026-12-11 -->
+<!--   L57     407B  [0.13.2] - 2026-12-08 -->
+<!--   L64     429B  [0.13.1] - 2026-12-07 -->
+<!--   L70     437B  [0.13.0] - 2026-12-06 -->
+<!--   L82     419B  [0.12.1] - 2026-12-05 -->
+<!--   L90     383B  [0.12.0] - 2026-12-05 -->
+<!--   L100    230B  [0.11.1] - 2026-12-04 -->
+<!--   L105    2.0K  [0.11.0] - 2026-12-03 -->
+<!--   L120    2.4K  [0.10.0] - 2026-12-02 -->
+<!--   L138    245B  [0.9.0] - 2026-12-02 -->
+<!--   L143    315B  [0.8.2] - 2026-12-02 -->
+<!--   L149    238B  [0.8.1] - 2026-12-01 -->
+<!--   L154    1.7K  [0.8.0] - 2026-12-01 -->
+<!--   L171    1.5K  [0.7.0] - 2026-11-30 -->
+<!--   L185   1009B  [0.6.0] - 2026-11-28 -->
+<!--   L201    698B  [0.5.0] - 2026-11-28 -->
+<!--   L213    1.6K  [0.4.0] - 2026-11-28 -->
+<!--   L240    2.0K  [0.3.0] - 2026-11-28 -->
+<!--   L269    1.1K  [0.2.0] - 2026-11-28 -->
+<!--   L281    2.0K  [0.1.0] - 2026-11-28 -->
 <!-- ======================= END NAV INDEX ======================= -->
 
 # Changelog
@@ -31,6 +32,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.15.0] - 2026-12-20
+
+### Added
+- Resident `daemon` verb (`daemon start|status|stop`, STA Named Pipe server with warm session cache and `codyte mcp` integration; `98` verbs).
+- Ring-0 `changelog` verb (`--since`, `--search`, `--verb`, `--max`, `--full`, `<= 9.5 KB` inline cap) and filtered commercial `CHANGELOG.md` packaging.
+- `feedback --file` `possiblyFixed` detection against `CHANGELOG.md` and `## Built outside the CLI` closing section in `feedback --draft`.
+- Accepted-clash allowlist (`acceptedClashes`) in `workspace/policy.json` (`handles`, `layers`, optional `maxVolume` and `reason`), moving matched overlaps in `clash-check` and `build --clash` from `items` into `accepted` (`acceptedCount`) with deterministic `clean` evaluation.
+
+### Changed
+- Consolidated verb metadata into a single canonical registry driving dispatch, layered help, schema generation, and output-key validation across all `98` verbs.
+- Unified changelog querying and filtering on the shared changelog engine while preserving the `data.items` JSON envelope.
+
+### Fixed
+- Hardened feedback text redaction against quadratic regex backtracking on long quoted strings and synced installer/init helpers.
 
 ## [0.14.0] - 2026-12-11
 
