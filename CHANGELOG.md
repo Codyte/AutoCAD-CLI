@@ -1,28 +1,29 @@
 <!-- ====================== BEGIN NAV INDEX ====================== -->
 <!-- NAV INDEX — auto-generated symbol map (refresh via the navindex skill: https://github.com/Codyte/navindex) -->
-<!--   L28     251B  Changelog -->
-<!--   L34     1.3K  [Unreleased] -->
-<!--   L46     1.2K  [0.15.0] - 2026-12-20 -->
-<!--   L61     175B  [0.14.0] - 2026-12-11 -->
-<!--   L67     407B  [0.13.2] - 2026-12-08 -->
-<!--   L74     429B  [0.13.1] - 2026-12-07 -->
-<!--   L80     437B  [0.13.0] - 2026-12-06 -->
-<!--   L92     419B  [0.12.1] - 2026-12-05 -->
-<!--   L100    383B  [0.12.0] - 2026-12-05 -->
-<!--   L110    230B  [0.11.1] - 2026-12-04 -->
-<!--   L115    2.0K  [0.11.0] - 2026-12-03 -->
-<!--   L130    2.4K  [0.10.0] - 2026-12-02 -->
-<!--   L148    245B  [0.9.0] - 2026-12-02 -->
-<!--   L153    315B  [0.8.2] - 2026-12-02 -->
-<!--   L159    238B  [0.8.1] - 2026-12-01 -->
-<!--   L164    1.7K  [0.8.0] - 2026-12-01 -->
-<!--   L181    1.5K  [0.7.0] - 2026-11-30 -->
-<!--   L195   1009B  [0.6.0] - 2026-11-28 -->
-<!--   L211    698B  [0.5.0] - 2026-11-28 -->
-<!--   L223    1.6K  [0.4.0] - 2026-11-28 -->
-<!--   L250    2.0K  [0.3.0] - 2026-11-28 -->
-<!--   L279    1.1K  [0.2.0] - 2026-11-28 -->
-<!--   L291    2.0K  [0.1.0] - 2026-11-28 -->
+<!--   L29     251B  Changelog -->
+<!--   L35      17B  [Unreleased] -->
+<!--   L37     1.7K  [0.16.0] - 2026-12-22 -->
+<!--   L50     1.2K  [0.15.0] - 2026-12-20 -->
+<!--   L65     175B  [0.14.0] - 2026-12-11 -->
+<!--   L71     407B  [0.13.2] - 2026-12-08 -->
+<!--   L78     429B  [0.13.1] - 2026-12-07 -->
+<!--   L84     437B  [0.13.0] - 2026-12-06 -->
+<!--   L96     419B  [0.12.1] - 2026-12-05 -->
+<!--   L104    383B  [0.12.0] - 2026-12-05 -->
+<!--   L114    230B  [0.11.1] - 2026-12-04 -->
+<!--   L119    2.0K  [0.11.0] - 2026-12-03 -->
+<!--   L134    2.4K  [0.10.0] - 2026-12-02 -->
+<!--   L152    245B  [0.9.0] - 2026-12-02 -->
+<!--   L157    315B  [0.8.2] - 2026-12-02 -->
+<!--   L163    238B  [0.8.1] - 2026-12-01 -->
+<!--   L168    1.7K  [0.8.0] - 2026-12-01 -->
+<!--   L185    1.5K  [0.7.0] - 2026-11-30 -->
+<!--   L199   1009B  [0.6.0] - 2026-11-28 -->
+<!--   L215    698B  [0.5.0] - 2026-11-28 -->
+<!--   L227    1.6K  [0.4.0] - 2026-11-28 -->
+<!--   L254    2.0K  [0.3.0] - 2026-11-28 -->
+<!--   L283    1.1K  [0.2.0] - 2026-11-28 -->
+<!--   L295    2.0K  [0.1.0] - 2026-11-28 -->
 <!-- ======================= END NAV INDEX ======================= -->
 
 # Changelog
@@ -33,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 ### Changed
 - Adopted the shared `Start.Cli.Kit` `1.0.0` runtime package for offline/CI builds while keeping the standalone single-exe `cad` shim self-contained.
 - Adopted Feedback Standard v2 (`CliFeedbackCommand`) across `feedback` (`--note`, `--draft`, `--file`/positional, `--history`, `--reset-cursor`, `--kind`, `--contact`, `--archive`, `--workspace`, `--since`, `--all`, `--redact` no-op, 20 canonical keys, exit codes `0/1/2/3/4`).
@@ -42,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Modularized live COM session and read-only drawing inspection handlers for easier maintenance without changing CLI behavior.
 - Standardized `rules-check --json` items with `ruleId`, `objectId`, `severity`, and `next` (preserving legacy `rule`, `target`, `value`, `limit`, `pass`), and added `schema: "bom-manifest/v1"` to `bom-diff`.
 - Reduced `SKILL.md` from 8,061 B to <= 3,072 B; moved detailed workflows to `references/workflows.md`.
+- Upgraded to `Start.Cli.Kit` `1.1.0` and enabled warm Ring-1 session hosting and in-memory drawing index caching in the resident `cad` daemon (`daemon status` now includes `ring1` diagnostics, configurable idle TTL via `CAD_RING1_TTL_SEC`, automatic invalidation on file timestamp/size change, and clean teardown on `daemon stop`).
 
 ## [0.15.0] - 2026-12-20
 

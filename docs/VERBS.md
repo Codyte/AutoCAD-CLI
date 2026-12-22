@@ -43,7 +43,7 @@ Data keys: ring1Busy, acadProcesses, hint?; items[]: moniker, pid, progId?; coun
 
 Inspects, starts, or stops the persistent cad.exe named-pipe daemon (Ring 0); also accepts a bare positional action (`cad daemon status|start|stop`). `--idle-sec N` sets the idle auto-shutdown timeout in seconds (default 180). Example: cad daemon status
 
-Data keys: action, running, pipe, started?, stopped?, alreadyRunning?, alreadyStopped?, pid?, uptimeMs?, idleRemainingMs?, requestsServed?, warm?
+Data keys: action, running, pipe, started?, stopped?, alreadyRunning?, alreadyStopped?, pid?, uptimeMs?, idleRemainingMs?, requestsServed?, warm?, ring1?
 
 ## `plugin-status`
 

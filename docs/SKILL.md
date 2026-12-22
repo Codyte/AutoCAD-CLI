@@ -10,7 +10,7 @@ allowed-tools: Bash(cad init --brief:*) Bash(cad help:*)
 <!-- ====================== BEGIN NAV INDEX ====================== -->
 <!-- NAV INDEX — auto-generated symbol map (refresh via the navindex skill: https://github.com/Codyte/navindex) -->
 <!--   L16     225B  cad — AutoCAD & DXF/DWG CLI -->
-<!--   L22     746B  Route & Verbs -->
+<!--   L22     779B  Route & Verbs -->
 <!--   L30     658B  Invariants -->
 <!--   L50     712B  Feedback loop (`cad feedback`) -->
 <!-- ======================= END NAV INDEX ======================= -->
@@ -24,8 +24,8 @@ Boot: `cad init --brief` (skip if injected). Follow `nextActions[0]`. Rules: [`A
 ## Route & Verbs
 
 `codyte` MCP · `cad help --json` · `cad help --search "<q>"` · `--schema`.
-- **0 (offline):** `dxf-*`, `spec-*`, `rules-check`, `bom-diff`, `io-audit`, `library`, `scene-build`, `kb`, `changelog`, `feedback`, `daemon`, `version`, `env`, `sessions`.
-- **1A (COM):** `info`, `doctor`, `sandbox`, `open`, `activate`, `close`, `save`, `layers`, `blocks`, `entities`, `attrs`, `xrefs`, `layouts`, `sysvar`, `api-probe`, `set-attr`, `set-layer`, `draw`, `insert-block`.
+- **0 (offline):** `dxf-*`, `spec-*`, `index-query`, `rules-check`, `bom-diff`, `io-audit`, `library`, `scene-build`, `kb`, `changelog`, `feedback`, `daemon`, `version`, `env`, `sessions`.
+- **1A (COM):** `info`, `doctor`, `sandbox`, `open`, `activate`, `close`, `save`, `layers`/`blocks`/`attrs` (--headless on DWG), `entities`, `xrefs`, `layouts`, `sysvar`, `api-probe`, `set-attr`, `set-layer`, `draw`, `insert-block`.
 - **1B:** `convert`, `purge`, `audit`, `plot-pdf`, `console-run`, `batch`, `build`.
 - **1C:** 2D/3D edits, `dim`, `hatch`, `mtext`, `table`, `viewport`, `xref-manage`, `publish-pdf`, `bom`, `clash-check`, `dwg-diff`, `scene-apply`, `scene-extract`, `preview`.
 
@@ -51,4 +51,5 @@ Boot: `cad init --brief` (skip if injected). Follow `nextActions[0]`. Rules: [`A
 <!-- BEGIN START-CLI FEEDBACK -->
 ## Feedback loop (`cad feedback`)
 
-> Full manual truncated to stay <= 3 KB in showcase mirror. Complete package docs: https://startautomation.com.br/autocad-cli/
+Log real CLI bugs, gaps, and workarounds in `workspace/feedback.md` while working, never agent typos, never interrupting. At the end of a block offer to send. When the user asks to send feedback (also from the trial e-mail): run `cad feedback --draft`, read the draft, drop false positives, add the user's own opinion in `## O`, then run `cad feedback --file workspace/feedback.md --archive --apply`. The request is the approval, unless the user asked to read it first: then show the preview text and wait. For one remark use `cad feedback --note "..."`. Never invent an opinion for the user; ask for it in one short question if they gave none.
+<!-- END START-CLI FEEDBACK -->
