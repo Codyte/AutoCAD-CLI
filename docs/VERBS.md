@@ -79,11 +79,11 @@ Data keys: current, count, shown, truncated, items
 
 ## `feedback`
 
-`feedback [--draft] [--out FILE] [--max N] [--file PATH] [--apply]` (Ring 0)
+`feedback [--note TEXT] [--title T] [--draft] [--out FILE] [--since ISO] [--all] [--file PATH] [--kind K] [--contact EMAIL] [--archive] [--history] [--max N] [--reset-cursor] [--workspace DIR] [--redact] [--dry-run] [--apply]` (Ring 0)
 
-Drafts (`--draft`), previews (dry-run), or posts (`--apply`) a redacted Markdown friction report to the vendor (Ring 0). `--draft` triages unsent telemetry into `workspace/feedback.md`; otherwise copy `references/feedback-template.md` to `workspace/feedback.md`, replace all `{{...}}` placeholders, then run with `--apply` when the user asks to send (no second confirmation; requires `cad.lic`). Example: cad feedback --file workspace/feedback.md
+Standardized Feedback v2: `--note`, `--draft`, `--file` (or positional FILE), `--history`, or `--reset-cursor` (Ring 0). Dry-run by default; nothing leaves the machine without `--apply` (and `--draft` never sends). Redaction is always on. Example: cad feedback --file workspace/feedback.md
 
-Data keys: file?, url?, applied?, bytes, frictions, sha256?, redacted?, text?, warning?, next?, id?, prunedTelemetryFiles?, possiblyFixed?, possiblyFixedNote?, drafted?, outFile?, cursorSince?, scanned?, filteredNoise?
+Data keys: mode, applied, kind?, title?, file?, bytes, counts, redacted, sha256?, text?, contact?, duplicateWarning?, possiblyFixed?, ref?, id?, archivedTo?, warning?, error?, errorCode?, next?, textFile?, textTruncated?, usage?, help?, options?, items?, count?, cursorSince?, scanned?, filteredNoise?, frictions?, drafted?, outFile?, deleted?, removed?
 
 ## `dxf-info`
 
@@ -699,7 +699,7 @@ Data keys: file, with, tolerance, identical, addedCount, removedCount, changedCo
 
 Deterministic semantic BOM diff between two ASCII DXF drawings or BOM JSON files (`cad bom` envelope or `{ items: [...] }`) offline (Ring 0). Keyed by normalized tag, part number, or block+layer; outputs sorted `added`, `removed`, `changed` (qty, partNumber, description, attributes) and `summary` capped <= 9.5 KB inline. Read-only. Example: cad bom-diff --before scratch/rev1.dxf --after scratch/rev2.dxf
 
-Data keys: before, after, summary, added, removed, changed, truncated; summary: beforeCount, afterCount, added, removed, changed, unchanged, identical
+Data keys: schema, before, after, summary, added, removed, changed, truncated; summary: beforeCount, afterCount, added, removed, changed, unchanged, identical
 
 ## `io-audit`
 
@@ -731,7 +731,7 @@ Data keys: spec, target, written, scene, levels, solids, items, rooms, stairs, o
 
 Evaluates a `cad-rules/v1` data rule pack (`--pack`) against either a `cad-building/v1` building spec (`--spec`, supporting `include[]` and `levels[].copyOf`) or a `.dxf`/`.dwg` drawing index (`--file`, pass exactly one of `--spec` or `--file`) offline (Ring 0; `.dwg` cold index builds via headless accoreconsole.exe with `--acad`/`--timeout`), read-only, returning `count`, `failCount`, `truncated?`, and `items[]` (`rule`, `target`, `value`, `limit`, `pass`, `file?` for included specs, plus capped `handles` and `handlesTotal` for failing entity findings) with `ok: true` even when rules fail. Building targets (`--spec`): `stair` (`riserMm`, `treadMm`, `blondelMm`, `widthMm`, `headroomMm`), `room` (`areaM2`, `windowRatio`, `ceilingMm`), `door` (`widthMm`); optional filters `use`, `exceptUse`, `ids`, `exterior`. Drawing targets (`--file`, via `cad-index/v2`): `entity` (`degenerate`, `duplicate`, `on-layer`, `outlier`), `layer` (`empty`, excluding `0`/`Defpoints`), `block` (`unused` excluding system blocks, `unresolved-xref`); optional `layers`, `exceptLayers`, `types`, `max`, `tolerance`, `factor`, `minDistance`, `maxHandles`; emits one item per passing rule and one failing item per `(rule, offending group)` capped under 100 KB. `docs/rules-example.json` and `docs/rules-drawing-example.json` are example only: the CLI checks rules, it never certifies compliance. Skeleton: {"schema":"cad-rules/v1","rules":[{"id":"room-area","target":"room","metric":"areaM2","use":["living"],"min":10},{"id":"room-window","target":"room","metric":"windowRatio","use":["living"],"min":0.125},{"id":"room-ceiling","target":"room","metric":"ceilingMm","min":2600},{"id":"door-width","target":"door","metric":"widthMm","exterior":true,"min":800}]}. Example: cad rules-check --file workspace/scratch/panel.dxf --pack docs/rules-drawing-example.json
 
-Data keys: spec?, file?, pack, count, failCount, truncated?, indexPath?, cached?, items; items[]: rule, target, value, limit, pass, file?, handles?, handlesTotal?
+Data keys: spec?, file?, pack, count, failCount, truncated?, indexPath?, cached?, items; items[]: rule, target, value, limit, pass, ruleId, objectId, severity, next?, file?, handles?, handlesTotal?
 
 ## `scene-apply`
 

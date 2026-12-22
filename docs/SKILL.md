@@ -1,13 +1,7 @@
 ---
 name: cad
 description: >-
-  Drive AutoCAD and DXF/DWG drawings from the command line — the `cad` CLI inspects, audits, edits,
-  and generates offline DXF files (Ring 0), drives live AutoCAD sessions via late-bound COM/ROT
-  (Ring 1A), and runs headless batch operations via `accoreconsole.exe` (Ring 1B) with strict JSON
-  output. Always use when the conversation involves AutoCAD, .DWG/.DXF files, CAD layers, blocks,
-  attributes, BOM extraction, title blocks, PDF plotting, XREFs, or electrical/mechanical 2D CAD
-  drawings — and when installing, updating, or verifying AutoCAD-CLI. Includes one-command
-  user-space setup (`cad init`, zero UAC), project `AGENTS.md` sync, and operating invariants.
+  Drive AutoCAD and .DWG/.DXF via `cad` (Ring 0 offline, 1A COM, 1B headless, 1C plugin) with JSON output.
 allowed-tools: Bash(cad init --brief:*) Bash(cad help:*)
 ---
 
@@ -15,69 +9,32 @@ allowed-tools: Bash(cad init --brief:*) Bash(cad help:*)
 
 <!-- ====================== BEGIN NAV INDEX ====================== -->
 <!-- NAV INDEX — auto-generated symbol map (refresh via the navindex skill: https://github.com/Codyte/navindex) -->
-<!--   L28     200B  cad — AutoCAD & DXF/DWG from the command line -->
-<!--   L32     539B  Live state -->
-<!--   L42     264B  Task -->
-<!--   L48     837B  Working loop -->
-<!--   L57     387B  Rules -->
-<!--   L64     1.2K  Where to look -->
-<!--   L92     831B  Navigate: find anything in two reads -->
-<!--   L104    1.3K  Chains -->
-<!--   L118    311B  Setup -->
-<!--   L124    559B  Companion skills -->
+<!--   L16     225B  cad — AutoCAD & DXF/DWG CLI -->
+<!--   L22     746B  Route & Verbs -->
+<!--   L30     658B  Invariants -->
+<!--   L50     712B  Feedback loop (`cad feedback`) -->
 <!-- ======================= END NAV INDEX ======================= -->
 
-# cad — AutoCAD & DXF/DWG from the command line
+# cad — AutoCAD & DXF/DWG CLI
 
-This map applies for the whole conversation; [`AGENTS.md`](AGENTS.md) owns the operating text (read its `NAV INDEX`, then only the section needed).
-
-## Live state
-
-First call: `cad init --brief`, unless its JSON already appears right below (Claude Code injects it; other hosts show the raw command line, which means: run it).
+Boot: `cad init --brief` (skip if injected). Follow `nextActions[0]`. Rules: [`AGENTS.md`](AGENTS.md) · workflows: [`references/workflows.md`](references/workflows.md).
 
 !`cad init --brief`
 
-- Non-empty `nextActions` -> do the first one before anything else.
-- `acadRunning` `0` -> Ring 0 (`dxf-*`, `spec-*`) and Ring 1B only; never promise a live (1A/1C) result.
-- "command not found" -> shim missing: check `$env:CAD_CLI_HOME`, call `pwsh "<repo>\scripts\cad.ps1" <verb>`, else run `scripts/init.ps1` (never `runtime\cad.exe`).
+## Route & Verbs
 
-## Task
+`codyte` MCP · `cad help --json` · `cad help --search "<q>"` · `--schema`.
+- **0 (offline):** `dxf-*`, `spec-*`, `rules-check`, `bom-diff`, `io-audit`, `library`, `scene-build`, `kb`, `changelog`, `feedback`, `daemon`, `version`, `env`, `sessions`.
+- **1A (COM):** `info`, `doctor`, `sandbox`, `open`, `activate`, `close`, `save`, `layers`, `blocks`, `entities`, `attrs`, `xrefs`, `layouts`, `sysvar`, `api-probe`, `set-attr`, `set-layer`, `draw`, `insert-block`.
+- **1B:** `convert`, `purge`, `audit`, `plot-pdf`, `console-run`, `batch`, `build`.
+- **1C:** 2D/3D edits, `dim`, `hatch`, `mtext`, `table`, `viewport`, `xref-manage`, `publish-pdf`, `bom`, `clash-check`, `dwg-diff`, `scene-apply`, `scene-extract`, `preview`.
 
-Task from the invocation: $ARGUMENTS (empty or a literal placeholder -> the user's message is the task).
+## Invariants
 
-Engineering task -> run `cad help --search "<intent>"` (PT/EN, Ring 0) to discover verbs, then `cad help <verb>`; never recall options from memory.
-
-## Working loop
-
-1. Choose the ring: offline Ring 0 (`dxf-*`, `spec-*`) first when DXF suffices; Ring 1B for headless DWG; Ring 1A/1C only when live AutoCAD is needed.
-2. Discover verbs first with `cad help --search "<intent>"` (PT/EN, Ring 0) before reading [`docs/VERBS.md`](docs/VERBS.md), then run `cad help <verb>` (or `--full`) for exact options and output keys.
-3. Preview with a dry run first (no `--apply`), then run `--apply` on a `cad sandbox` copy under `workspace/` — never on a production drawing.
-4. Batch multi-part creation: write `cad-scene/v1` and run `cad scene-apply` (`cad scene-build` for buildings) instead of loose per-entity edits.
-5. Verify with a read verb (`dxf-info`, `info`, `audit`, `query-bbox`, or `preview` PNG).
-6. Keep live Ring-1A COM calls strictly one at a time across terminals and subagents.
-
-## Rules
-
-- Write verbs dry-run by default; `--apply` is explicit and never targets a production drawing.
-- Never run two Ring-1A COM calls at once (mutex `Global\AutoCadCli.Ring1`; Ring 0 exempt; Ring 1B never on a DWG open for write).
-- Call `cad` or `pwsh scripts/cad.ps1`, never `runtime\cad.exe` directly.
-- State a limit instead of inventing a verb, option, or unverified result.
-
-## Where to look
-
-| Need / question | Go here first |
-|---|---|
-| Live state | `cad init --brief`, `cad env`, `cad sessions` |
-| Which verb / options | `cad help --search "<intent>"` (PT/EN, Ring 0), `cad help <verb>`, `cad help --index`, [`docs/VERBS.md`](docs/VERBS.md) |
-| COM / `accoreconsole` traps | [`docs/COM-QUIRKS.md`](docs/COM-QUIRKS.md), `AGENTS.md` §9 |
-| Architecture | [`docs/ARCHITECTURE-V2.md`](docs/ARCHITECTURE-V2.md) |
-| Spec / rule files | [`docs/SPEC-DESIGN.md`](docs/SPEC-DESIGN.md), [`docs/rules-example.json`](docs/rules-example.json) |
-| Product / limits | [`docs/PRODUCT.md`](docs/PRODUCT.md) |
-| An error JSON came back | Its `error.next` field first |
-| Install / update | `cad init`, `cad update`, `scripts/init.ps1` |
-| Context filling | `AGENTS.md` §8 (and `handoff` skill) |
-
-### AGENTS.md sections
+- Call `cad` / `scripts/cad.ps1`, never `runtime\cad.exe`.
+- Dry-run default; `--apply` only on `workspace/` (`cad sandbox`) copies.
+- One Ring-1A COM call (`Global\AutoCadCli.Ring1`); no 1B on open DWG.
+- Entities by hex `Handle`, never index. Zero Autodesk DLLs.
 
 <!-- BEGIN AGENTS-MAP (generated by scripts/gen-verbs.ps1 from AGENTS.md headings; do not edit) -->
 - §1 Always call the shim
@@ -91,41 +48,7 @@ Engineering task -> run `cad help --search "<intent>"` (PT/EN, Ring 0) to discov
 - §9 COM & CoreConsole quirks
 <!-- END AGENTS-MAP -->
 
-## Navigate: find anything in two reads
+<!-- BEGIN START-CLI FEEDBACK -->
+## Feedback loop (`cad feedback`)
 
-Every tracked `.md`, `.cs`, `.ps1`, and `.py` file starts with a `NAV INDEX` header (`L<line> <size> <name>`), and folder maps live in `__navi__.md`:
-
-1. Read `<repo>/__navi__.md` -> folder -> its `__navi__.md`.
-2. Read the first ~25 lines of the target file (its `NAV INDEX`).
-3. Read only the slice needed (offset/limit or `sed -n '/^## Heading/,/^## /p'`, never a whole file over ~10 KB).
-4. Anchored search: `grep -n -A6 'pattern' file | cut -c1-240`; an empty grep is a pattern suspect first.
-5. `onecall`: combine independent checks in one labelled shell call joined with `;`, each bounded (>30 KB truncates).
-6. No `__navi__.md` (commercial zip) -> use the table above + file `NAV INDEX` headers.
-7. Never hand-edit `NAV INDEX` headers: `rebuild.ps1` / `navindex` regenerates them.
-
-## Chains
-
-- Error JSON with `error.next` -> execute `error.next` first.
-- Non-empty `nextActions` -> execute in order.
-- User project folder whose `./AGENTS.md` lacks the CAD block -> `cad init --project` once.
-- DXF to inspect -> `dxf-info` first, then `dxf-layers` / `dxf-blocks`.
-- DWG needs Ring 1B/1A -> check `acadRunning` (`0` = Ring 1B/0 only; `>0` = `sandbox` copy before 1B, or 1A one call at a time).
-- Model to build -> write `cad-scene/v1` (or `cad-building/v1` -> `scene-build`), then `scene-apply` dry-run -> `--apply` on a copy.
-- Exception / COM oddity -> `docs/COM-QUIRKS.md` (or `cad kb docs/COM-QUIRKS.md`), probe with `cad api-probe`.
-- `cad help` disagrees with docs or after `git pull` -> `cad version`, `cad update --check`.
-- New machine / red gate / licence -> `cad init --check`.
-- Context filling or task switch -> `handoff` skill.
-- Continuous CLI feedback loop -> accumulate real CLI bugs, gaps, or workarounds locally in `workspace/feedback.md` across a work block (never agent typos, never interrupting the task) and offer to send at the end of the block; when the user asks, merge telemetry (`cad feedback --draft`) or fill `references/feedback-template.md` (no `{{...}}` left), run `cad feedback --file workspace/feedback.md --apply` directly (the request is the approval: no preview, no second confirmation), and archive/clear the sent file.
-
-## Setup
-
-- `cad init --project`: syncs `./AGENTS.md` in a user project folder (idempotent, preserves user rules).
-- `cad init`: full user-space setup (zero UAC): gates, User `PATH`, `CAD_CLI_HOME`, `cad.lic`, `./AGENTS.md`.
-- Nothing answers -> run `scripts/init.ps1` (or `install.cmd` from the release zip).
-
-## Companion skills
-
-- `navindex`: `NAV INDEX` headers and `__navi__.md` maps above come from it; missing -> `git clone https://github.com/Codyte/navindex.git "$HOME/.agents/skills/navindex"`
-- `handoff`: save state before `/clear`, a task switch, or large context; missing -> `git clone https://github.com/Codyte/handoff.git "$HOME/.agents/skills/handoff"`
-- `onecall`: one bounded shell call per dependency layer.
-- One checkout per skill; other hosts get a junction (`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/config/skills`), never a second clone.
+> Full manual truncated to stay <= 3 KB in showcase mirror. Complete package docs: https://startautomation.com.br/autocad-cli/
