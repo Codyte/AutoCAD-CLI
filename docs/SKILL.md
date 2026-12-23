@@ -12,7 +12,7 @@ allowed-tools: Bash(cad init --brief:*) Bash(cad help:*)
 <!--   L16     225B  cad — AutoCAD & DXF/DWG CLI -->
 <!--   L22     779B  Route & Verbs -->
 <!--   L30     658B  Invariants -->
-<!--   L50     712B  Feedback loop (`cad feedback`) -->
+<!--   L50     762B  Feedback loop (`cad feedback`) -->
 <!-- ======================= END NAV INDEX ======================= -->
 
 # cad — AutoCAD & DXF/DWG CLI
@@ -51,5 +51,5 @@ Boot: `cad init --brief` (skip if injected). Follow `nextActions[0]`. Rules: [`A
 <!-- BEGIN START-CLI FEEDBACK -->
 ## Feedback loop (`cad feedback`)
 
-Log real CLI bugs, gaps, and workarounds in `workspace/feedback.md` while working, never agent typos, never interrupting. At the end of a block offer to send. When the user asks to send feedback (also from the trial e-mail): run `cad feedback --draft`, read the draft, drop false positives, add the user's own opinion in `## O`, then run `cad feedback --file workspace/feedback.md --archive --apply`. The request is the approval, unless the user asked to read it first: then show the preview text and wait. For one remark use `cad feedback --note "..."`. Never invent an opinion for the user; ask for it in one short question if they gave none.
+Log real CLI bugs, gaps, and workarounds in `workspace/feedback.md` while working, never agent typos, never interrupting. At the end of a block offer to send. When the user asks to send feedback (also from the trial e-mail): run `cad feedback --draft --apply` (or `--draft` alone to preview read-only), read the draft, drop false positives, add the user's own opinion in `## O`, then run `cad feedback --file workspace/feedback.md --archive --apply`. The request is the approval, unless the user asked to read it first: then show the preview text and wait. For one remark use `cad feedback --note "..."`. Never invent an opinion for the user; ask for it in one short question if they gave none.
 <!-- END START-CLI FEEDBACK -->
