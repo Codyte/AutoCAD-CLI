@@ -127,9 +127,9 @@ Data keys: file; items[]: insertHandle, attribHandle, block, layer, tag, value, 
 
 ## `dxf-audit`
 
-`dxf-audit --file FILE [--required-attrs TAGS] [--allowed-layers LAYERS] [--require-closed] [--tolerance N] [--limit N] [--digest]` (Ring 0)
+`dxf-audit --file FILE [--required-attrs TAGS] [--allowed-layers LAYERS] [--require-closed] [--tolerance N] [--fail-on-error] [--limit N] [--digest]` (Ring 0)
 
-Audits an ASCII DXF offline (Ring 0) for zero-length entities, open contours, exact geometric duplicates, undefined layers, disallowed layers, and empty required attributes. `--require-closed` promotes open polylines from warning to error. Example: cad dxf-audit --file workspace/scratch/plate.dxf --require-closed
+Audits an ASCII DXF offline (Ring 0) for zero-length entities, open contours, exact geometric duplicates, undefined layers, disallowed layers, and empty required attributes. `--require-closed` promotes open polylines from warning to error. Default: exit 0, ok true, data.passed false when errors exist; `--fail-on-error` returns ok false, error audit-failed and a non-zero exit while keeping the full audit data. Example: cad dxf-audit --file workspace/scratch/plate.dxf --require-closed
 
 Data keys: file, passed, errors, warnings, byRule, bbox?; items[]: rule, severity, handle, type, layer, message; count (shown? with --limit/--digest)
 
